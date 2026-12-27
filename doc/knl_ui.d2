@@ -1,0 +1,263 @@
+# KNL UI : panneaux, opérations et navigation
+# Converti depuis knl_ui.excalidraw
+
+vars: {
+  d2-config: {
+    # ELK fait passer les flèches à travers les panneaux
+    layout-engine: tala
+  }
+}
+
+direction: right
+
+classes: {
+  # Structure
+  panel: {
+    style: {fill: "#f8f9fa"; stroke: "#1e1e1e"; border-radius: 8}
+  }
+  group: {
+    label: ""
+    grid-gap: 10
+    style: {fill: transparent; stroke: transparent}
+  }
+  item: {
+    style: {fill: "#ffffff"; stroke: "#1e1e1e"; border-radius: 4}
+  }
+  note: {
+    style: {fill: "#ffffff"; stroke: "#868e96"; stroke-dash: 4}
+  }
+
+  # Légende
+  stackable: {
+    style: {fill: "#fd7e14"; stroke: "#1e1e1e"; font-color: "#1e1e1e"; border-radius: 4}
+  }
+  stack-action: {
+    style: {fill: "#be4bdb"; stroke: "#1e1e1e"; font-color: "#ffffff"; border-radius: 4}
+  }
+  view-change: {
+    style: {fill: "#d0bfff"; stroke: "#1e1e1e"; font-color: "#1e1e1e"; border-radius: 4}
+  }
+
+  # Autres états
+  link: {
+    style: {fill: "#96f2d7"; stroke: "#1e1e1e"; border-radius: 4}
+  }
+  message: {
+    style: {fill: "#a5d8ff"; stroke: "#1e1e1e"; border-radius: 4}
+  }
+
+  # Connexions
+  flow: {
+    style: {stroke: "#2f9e44"; stroke-width: 2}
+  }
+}
+
+# --- Panneaux ---------------------------------------------------------------
+
+main: Main UI {
+  class: panel
+  grid-columns: 1
+  shown: Shown panel {class: item; height: 260}
+  toolbar: Toolbar {
+    class: note
+    grid-rows: 1
+    grid-gap: 10
+    previous: Previous\npanel {class: item}
+    next: Next\npanel {class: item}
+    palette: Palette {class: item}
+  }
+}
+
+# Boutons dessinés sous la Main UI, hors de son cadre
+extra_buttons: "" {
+  class: group
+  grid-rows: 1
+  context: Context\ndependant {class: item}
+  last_used: Last\nused {class: item}
+}
+
+palette: Palette {
+  class: panel
+  grid-columns: 1
+  search: Operation Search {class: item}
+  operations: Opérations {class: item; height: 200}
+}
+
+operations: Opérations (last used first) {
+  class: panel
+  style.stroke-dash: 4
+  grid-columns: 1
+  grid-gap: 10
+
+  undo: Undo {class: stack-action}
+  redo: Redo {class: stack-action}
+
+  show_selection: Show selection {class: view-change}
+  show_stack: Show stack {class: view-change}
+  show_search: Show search {class: view-change}
+  show_favorites: Show favorites {class: view-change}
+  show_nav: Show nav history {class: view-change}
+  show_stack_history: Show stack history {class: view-change}
+
+  remove_favorite: Remove favorite {class: stackable}
+  add_favorite: Add to favorite {class: stackable}
+  add_link: Add link {class: stackable}
+  remove_link: Remove link {class: stackable}
+  add_justification: Add justification {class: stackable}
+
+  apply_stack: Apply stack (if possible) {class: stack-action}
+  add_selection: Add selection to stack {class: stack-action}
+  clear_stack: Clear stack {class: stack-action}
+  restore_last: Restore last {class: stack-action}
+  create_new: Create new and add to stack {class: stack-action}
+  remove_last: Remove last from stack {class: stack-action}
+}
+
+selection: Selection Q3 {
+  class: panel
+  grid-columns: 1
+  grid-gap: 10
+
+  nav: {
+    class: group
+    grid-rows: 1
+    prev: Prev {class: item}
+    next: Next {class: item}
+  }
+  details: Details of meaning {class: item}
+  relations: {
+    class: group
+    grid-rows: 1
+    linkers: Linkers {class: item; height: 160}
+    links: Links {
+      class: item
+      grid-columns: 1
+      q2: Q2 {class: item}
+    }
+  }
+  actions: {
+    class: group
+    grid-rows: 1
+    add: Add selection\nto stack {class: stack-action}
+    favorite: Add/remove\nto favorites {class: item}
+  }
+}
+
+history: History stack / favorites / Nav {
+  class: panel
+  grid-columns: 1
+  grid-gap: 10
+  q2: Q2 {class: item}
+  q1: "Q1\n\nDetails" {class: item; height: 140}
+  q10: Q10 {class: item}
+}
+
+stack: Stack {
+  class: panel
+  grid-columns: 1
+  grid-gap: 10
+
+  items: {
+    class: group
+    grid-columns: 1
+    add_link: Add link {class: stackable}
+    q2: Q2 {class: item}
+    link_p6: Link P6 {class: link}
+    q1: Q1 {class: item}
+  }
+  error: Error message {class: message}
+  stack_actions: {
+    class: group
+    grid-rows: 1
+    apply: Apply\nstack {class: stack-action}
+    clear: Clear\nstack {class: stack-action}
+    remove_last: Remove\nlast {class: stack-action}
+  }
+  item_actions: {
+    class: group
+    grid-rows: 2
+    grid-columns: 3
+    remove_favorite: Remove\nfavorite {class: stackable}
+    add_favorite: Add to\nfavorite {class: stackable}
+    search: Search {class: view-change}
+    add_link: Add\nlink {class: stackable}
+    remove_link: Remove\nlink {class: stackable}
+    restore_last: Restore\nlast {class: stack-action}
+  }
+}
+
+search: Search {
+  class: panel
+  grid-columns: 1
+  grid-gap: 10
+
+  query: {
+    class: group
+    grid-rows: 1
+    input: Search input {class: item; width: 200}
+    clear: Clear {class: item}
+  }
+  results: "Search results word / Meaning selection\n(last used first)\nFavorites then stack then nav then db" {
+    class: item
+    label.near: top-center
+    grid-columns: 1
+    grid-gap: 10
+    q1: Q1 {class: item}
+    q5: "Q5\n\nDétails" {class: item; height: 120}
+  }
+  create: Create new and\nadd to stack {class: stack-action}
+}
+
+# --- Navigation et flux -----------------------------------------------------
+
+main.toolbar.palette -> palette: {class: flow}
+operations.show_search -> search: {class: flow}
+stack.item_actions.search -> search: {class: flow}
+search.create -> stack: {class: flow}
+selection.actions.add -> stack: {class: flow}
+history.q1 -> selection: {class: flow}
+
+# Réordonnancement à l'intérieur de la pile
+stack.items.q1 -> stack.items.add_link
+
+# --- Annotations ------------------------------------------------------------
+
+legend: Legend {
+  class: note
+  grid-columns: 1
+  grid-gap: 10
+  stackable: Stackable opération {class: stackable}
+  stack_action: Stack action {class: stack-action}
+  view_change: View change {class: view-change}
+}
+
+notes: Notes {
+  class: note
+  grid-columns: 1
+  grid-gap: 10
+  panels: "Every panel scrollable\n\nEvery entity unfoldable for details" {class: note}
+  selecting: "Enter/click shows details then selects\n\nLooping arrow navigation" {class: note}
+  reorder: "Stack: can be reordered by\nd&d or long press" {class: note}
+}
+
+todo: Todo {
+  class: note
+  content: |md
+    - Favorites stack or entity group mgr (meeting, person, ...)
+    - Artifact mgr
+    - Desktop version (multi panel at same time)
+    - Macros
+    - Group treatment (replace all links with another, all source, ...)
+    - Examples
+    - Dedicated views (calendar, people, ...) with code in graph. Entity run
+    - Nœuds spéciaux (date heure jour, moi même, mots, ...)
+    - Check régulier url, apis, service, externalités, synchro
+    - Retrouver version serveur ui canvas
+    - Cache local de tout ce qui a déjà été croisé. Réseau que pour nouveau
+    - Synchro crdt et p2p
+    - Panneaux swipés latéraux pour recherche et stack ou prev/next
+    - Validation avec schéma imposé pour type de nœud (liens obligatoire)
+    - Templates, validation
+    - Pont IA MCP pour parsing doc
+  |
+}
