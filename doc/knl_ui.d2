@@ -68,18 +68,18 @@ main: Main UI {
   }
 }
 
-# Boutons dessinés sous la Main UI, hors de son cadre
-extra_buttons: "" {
-  class: group
-  grid-rows: 1
-  context: Context\ndependant {class: item}
-  last_used: Last\nused {class: item}
-}
+# # Boutons dessinés sous la Main UI, hors de son cadre
+# extra_buttons: "" {
+#   class: group
+#   grid-rows: 1
+#   context: Context\ndependant {class: item}
+#   last_used: Last\nused {class: item}
+# }
 
 palette: Palette {
   class: panel
   grid-columns: 1
-  search: Operation Search {class: item}
+  search: Operation Search/Filters {class: item}
   operations: Opérations {class: item; height: 200}
 }
 
@@ -210,15 +210,15 @@ search: Search {
 
 # --- Navigation et flux -----------------------------------------------------
 
-main.toolbar.palette -> palette: {class: flow}
-operations.show_search -> search: {class: flow}
-stack.item_actions.search -> search: {class: flow}
-search.create -> stack: {class: flow}
-selection.actions.add -> stack: {class: flow}
-history.q1 -> selection: {class: flow}
+# main.toolbar.palette -> palette: {class: flow}
+# operations.show_search -> search: {class: flow}
+# stack.item_actions.search -> search: {class: flow}
+# search.create -> stack: {class: flow}
+# selection.actions.add -> stack: {class: flow}
+# history.q1 -> selection: {class: flow}
 
-# Réordonnancement à l'intérieur de la pile
-stack.items.q1 -> stack.items.add_link
+# # Réordonnancement à l'intérieur de la pile
+# stack.items.q1 -> stack.items.add_link
 
 # --- Annotations ------------------------------------------------------------
 
