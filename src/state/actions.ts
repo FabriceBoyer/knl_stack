@@ -1,5 +1,5 @@
 import {
-  BookmarkPlus, BookOpen, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
+  BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
   type LucideIcon,
 } from 'lucide-react'
@@ -42,6 +42,8 @@ export const ACTIONS: Action[] = [
   { id: 'showSearch', label: 'action.showSearch', category: 'view', icon: Search, run: () => focusSearch(), keys: '/' },
   { id: 'showSelection', label: 'action.showSelection', category: 'view', icon: Braces, run: () => show('selection') },
   { id: 'showStack', label: 'action.showStack', category: 'view', icon: Layers, run: () => show('stack') },
+  { id: 'showCalendar', label: 'action.showCalendar', category: 'view', icon: CalendarDays, run: () => show('calendar') },
+  { id: 'showJournal', label: 'action.showJournal', category: 'view', icon: NotebookText, run: () => show('journal') },
   { id: 'showFavorites', label: 'action.showFavorites', category: 'view', icon: Star, run: () => show('history', { tab: 'favorites' }) },
   { id: 'showNavHistory', label: 'action.showNavHistory', category: 'view', icon: Clock, run: () => show('history', { tab: 'nav' }) },
   { id: 'showStackHistory', label: 'action.showStackHistory', category: 'view', icon: History, run: () => show('history', { tab: 'stack' }) },

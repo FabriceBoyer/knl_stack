@@ -7,6 +7,7 @@ import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
 import { expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
+import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, JOURNAL_ENTRY, JOURNAL_LINKS, layoutDay, monthDays, occurrences, onDay, readAppointments, readJournal, type DatedLink } from '../src/core/calendar'
 import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
@@ -346,5 +347,69 @@ describe('incoming Wikidata links', () => {
     await new Promise((r) => setTimeout(r, 20))
     expect(await source.linkers('Q1', 50)).toHaveLength(2)
     expect((await source.summaries(['Q2']))[0].labels.fr).toBe('Deux')
+  })
+})
+
+describe('calendar and journal', () => {
+  const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min)
+  const link = (node: string, property: string, value?: string, target = 'Nx'): DatedLink => ({ node, property, target, value })
+  const starts = (links: DatedLink[], from: Date, to: Date) => occurrences(readAppointments(links), from, to).map((o) => o.start)
+  const january = [at(2027, 1, 1), at(2027, 2, 1)] as const
+
+  it('reads appointments and entries created with the templates', async () => {
+    const when = at(2026, 12, 28, 14, 30)
+    for (const id of ['rdv', 'rdvfull', 'journal']) {
+      const items = instantiate(BUILT_IN.find((x) => x.id === id)!, 'fr', when)
+      const key = slotOf(items[0])!.key
+      const filled = fillSlot(items, key, { entity: id === 'journal' ? 'Nentry' : `N${id}`, draft: { label: id === 'journal' ? 'Journal du lundi 28 décembre 2026' : id, description: 'x', lang: 'fr' } })
+      await apply(...filled)
+    }
+    const list = readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))
+    expect(list.map((a) => [a.node, a.start.getTime(), a.open])).toEqual(expect.arrayContaining([['Nrdv', when.getTime(), true], ['Nrdvfull', when.getTime(), true]]))
+    expect(list).toHaveLength(2)
+    const journal = readJournal(await repo.dated(JOURNAL_ENTRY, JOURNAL_LINKS))
+    expect(journal.map((d) => [d.day, d.entries.map((x) => x.node)])).toEqual([['2026-12-28', ['Nentry']]])
+    expect(isDefaultTitle('Journal du lundi 28 décembre 2026', '2026-12-28')).toBe(true)
+    expect(isDefaultTitle('Une belle journée', '2026-12-28')).toBe(false)
+  })
+  it('repeats, keeps the local hour, and skips days that do not exist', () => {
+    const weekly = [link('A', 'P580', '2026-12-28T14:30:00'), link('A', 'P2257', undefined, 'Q23387')]
+    expect(starts(weekly, ...january)).toEqual([4, 11, 18, 25].map((d) => at(2027, 1, d, 14, 30)))
+    expect(starts(weekly, at(2030, 7, 1), at(2030, 7, 8))).toEqual([at(2030, 7, 1, 14, 30)])
+    const monthly = [link('B', 'P585', '2026-12-31'), link('B', 'P2257', undefined, 'Q5151')]
+    expect(starts(monthly, at(2026, 12, 1), at(2027, 6, 1))).toEqual([at(2026, 12, 31), at(2027, 1, 31), at(2027, 3, 31), at(2027, 5, 31)])
+    const yearly = [link('C', 'P585', '2024-02-29'), link('C', 'P2257', undefined, 'Q577')]
+    expect(starts(yearly, at(2025, 1, 1), at(2029, 1, 1))).toEqual([at(2028, 2, 29)])
+    const daily = [link('D', 'P580', '2000-01-01T08:00:00'), link('D', 'P2257', undefined, 'Q573')]
+    expect(starts(daily, ...january)).toHaveLength(31)
+  })
+  it('stops a series at a far end, and takes a near one as the duration', () => {
+    const base = [link('A', 'P580', '2027-01-04T10:00:00'), link('A', 'P2257', undefined, 'Q23387')]
+    expect(starts([...base, link('A', 'P582', '2027-01-18T10:00:00')], ...january)).toHaveLength(3)
+    const [first] = occurrences(readAppointments([...base, link('A', 'P582', '2027-01-04T11:30:00')]), ...january)
+    expect([first.end, first.open]).toEqual([at(2027, 1, 4, 11, 30), false])
+  })
+  it('shows a stay on each of its days, last one included', () => {
+    const [stay] = [readAppointments([link('A', 'P580', '2027-01-04'), link('A', 'P582', '2027-01-06')])]
+    expect([3, 4, 5, 6, 7].map((d) => onDay(stay, at(2027, 1, d)).length)).toEqual([0, 1, 1, 1, 0])
+  })
+  it('ignores an unreadable start and an end before the start', () => {
+    expect(readAppointments([link('A', 'P580', 'demain'), link('A', 'P585')])).toEqual([])
+    expect(readAppointments([link('A', 'P580', '2027-01-04T10:00:00'), link('A', 'P582', '2027-01-04T09:00:00')])[0].open).toBe(true)
+  })
+  it('shares the width between appointments at the same time only', () => {
+    const slot = (n: string, from: string, to: string) => [link(n, 'P580', `2027-01-04T${from}:00`), link(n, 'P582', `2027-01-04T${to}:00`)]
+    const list = readAppointments([...slot('A', '09:00', '11:00'), ...slot('B', '10:00', '12:00'), ...slot('C', '11:00', '12:00'), ...slot('D', '14:00', '15:00')])
+    expect(layoutDay(list, at(2027, 1, 4)).map((b) => [b.occurrence.node, b.column, b.columns])).toEqual([['A', 0, 2], ['B', 1, 2], ['C', 0, 2], ['D', 0, 1]])
+  })
+  it('covers a month with whole weeks from Monday', () => {
+    expect(monthDays(at(2027, 2, 10))).toHaveLength(28)
+    expect(monthDays(at(2026, 12, 28))[0]).toEqual(at(2026, 11, 30))
+    expect(monthDays(at(2027, 5, 1))).toHaveLength(42)
+  })
+  it('orders the journal by day, then by time of writing', () => {
+    const entry = (node: string, day: string, created: string): DatedLink => ({ ...link(node, 'P585', day), created })
+    const days = readJournal([entry('A', '2026-12-27', '2026-12-28T10:00:00'), entry('B', '2026-12-28', '2026-12-28T12:00:00'), entry('C', '2026-12-28', '2026-12-28T09:00:00')])
+    expect(days.map((d) => d.entries.map((x) => [x.node, !!x.time]))).toEqual([[['C', true], ['B', true]], [['A', false]]])
   })
 })

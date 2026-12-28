@@ -2,9 +2,11 @@ import { ChevronLeft, ChevronRight, Command } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { action, runAction } from '../state/actions'
 import { neighbour, PANELS, reconnect, settleOn, show, useStore, type PanelId } from '../state/store'
+import { CalendarPanel } from './CalendarPanel'
 import { DocsPanel } from './DocsPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { useT } from './hooks'
+import { JournalPanel } from './JournalPanel'
 import { SearchPanel } from './SearchPanel'
 import { SelectionPanel } from './SelectionPanel'
 import { SettingsPanel } from './SettingsPanel'
@@ -13,7 +15,7 @@ import { StackPanel } from './StackPanel'
 import { Toast } from './Toast'
 
 const CONTENT: Record<PanelId, ComponentType> = {
-  search: SearchPanel, selection: SelectionPanel, stack: StackPanel, history: HistoryPanel, docs: DocsPanel, settings: SettingsPanel,
+  search: SearchPanel, selection: SelectionPanel, stack: StackPanel, calendar: CalendarPanel, journal: JournalPanel, history: HistoryPanel, docs: DocsPanel, settings: SettingsPanel,
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { labelOf, pickText, type EntityId } from '../core/model'
 import { translator } from '../i18n'
 import { resolveLang } from '../state/settings'
-import { messageOf, needSummary, useStore } from '../state/store'
+import { messageOf, needSummary, useStore, type PanelId } from '../state/store'
 
 export function useLang() {
   return useStore((s) => resolveLang(s.settings))
@@ -49,6 +49,19 @@ export function useLoad<T>(key: string, load: () => Promise<T>): Loaded<T> {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return state.key === key ? state : { loading: true }
+}
+
+/**
+ * Reads the personal graph for a panel: again after each change, and when the panel is opened,
+ * as another device may have written meanwhile. The previous answer stays visible until then.
+ */
+export function usePersonal<T>(panel: PanelId, load: () => Promise<T>): Loaded<T> {
+  const { settings: { server }, revision, status } = useStore()
+  const active = useStore((s) => s.panel === panel)
+  const latest = useLoad(`${server} ${revision} ${status} ${active}`, load)
+  const [kept, setKept] = useState<{ server: string; data?: T }>({ server })
+  if (latest.data !== undefined && latest.data !== kept.data) setKept({ server, data: latest.data })
+  return { ...latest, data: latest.data ?? (kept.server === server ? kept.data : undefined) }
 }
 
 export function useDebounced<T>(value: T, delay: number): T {

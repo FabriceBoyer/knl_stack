@@ -22,6 +22,8 @@ const French = () => (
     <p>Un modèle prépare une pile dont il reste à compléter quelques champs : rendez-vous, note de journal, dette, emprunt, idée, activité… Un champ facultatif laissé vide est simplement ignoré. Le modèle s’ajoute seulement à la pile : c’est toi qui l’appliques ensuite. « Enregistrer la pile comme modèle » garde ta propre pile, en choisissant ce qui sera demandé à chaque fois.</p>
     <h3>Nœuds spéciaux</h3>
     <p>« Moi », une date, un montant ou ta position s’empilent depuis les actions. Le même jour donne toujours le même nœud : sélectionne-le pour retrouver tout ce qui s’y rattache.</p>
+    <h3>Calendrier et journal</h3>
+    <p>Le calendrier montre tes rendez-vous par mois, semaine, jour ou en planning. Touche une heure libre pour y préparer un rendez-vous, ou un rendez-vous pour l’ouvrir. Le journal présente tes notes par jour, la plus récente en haut. Une nouvelle note ou un nouveau rendez-vous apparaît une fois la pile appliquée.</p>
     <h3>Se déplacer</h3>
     <ul>
       <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
@@ -53,6 +55,8 @@ const English = () => (
     <p>A template prepares a stack with a few fields left to fill in: appointment, journal entry, debt, borrowing, idea, activity… An optional field left empty is simply skipped. The template is only added to the stack: you apply it yourself afterwards. “Save stack as template” keeps your own stack, and lets you choose what is asked each time.</p>
     <h3>Special nodes</h3>
     <p>“Me”, a date, an amount or your position can be added to the stack from the actions. The same day always gives the same node: select it to find everything attached to it.</p>
+    <h3>Calendar and journal</h3>
+    <p>The calendar shows your appointments by month, week, day or as a schedule. Tap a free time to prepare an appointment there, or an appointment to open it. The journal shows your entries day by day, latest first. A new entry or appointment appears once the stack is applied.</p>
     <h3>Move around</h3>
     <ul>
       <li>Swipe left or right, or use the bottom arrows, to change panel.</li>

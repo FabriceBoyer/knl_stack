@@ -15,7 +15,7 @@ import { CachedWikidata } from '../core/wikidata'
 import { translator } from '../i18n'
 import { applyAppearance, loadSettings, resolveLang, storeSettings, type Settings } from './settings'
 
-export const PANELS = ['search', 'selection', 'stack', 'history', 'docs', 'settings'] as const
+export const PANELS = ['search', 'selection', 'stack', 'calendar', 'journal', 'history', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack'
 export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate'
@@ -469,8 +469,9 @@ export async function herePlace(): Promise<SpecialNode | undefined> {
 }
 export const pushHere = async () => pushSpecial(await herePlace())
 
-export async function applyTemplate(template: Template) {
-  const added = await settle(instantiate(template, lang()))
+/** `at` is the moment given to the date fields that fill themselves. */
+export async function applyTemplate(template: Template, at = new Date()) {
+  const added = await settle(instantiate(template, lang(), at))
   rememberDrafts(added)
   replaceItems([...get().items, ...added])
   show('stack')

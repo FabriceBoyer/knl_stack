@@ -1,5 +1,6 @@
 import { fold, tripleKey, type EntityId, type Statement, type Summary, type Triple } from './model'
 import { APP_GRAPH, PREFIXES, idOf, iri, literal, propIris, statementIri, type Quad } from './rdf'
+import type { DatedLink } from './calendar'
 import type { Row, SparqlClient, Term } from './sparql'
 
 export type Dated = Map<EntityId, string>
@@ -79,6 +80,22 @@ export class Repository {
     const values = triples.map((t) => `(${iri(t.s)} ${iri(t.p)} ${iri(t.o)})`).join(' ')
     const list = await this.statements(`VALUES (?s ?p ?o) { ${values} }`)
     return new Map(list.map((s) => [tripleKey(s), s]))
+  }
+
+  /** The given links of every node of a type, with the typed value of what they point to. */
+  async dated(type: EntityId, properties: EntityId[]): Promise<DatedLink[]> {
+    const direct = new Map(properties.map((p) => [propIris(p).direct.slice(1, -1), p]))
+    const rows = await this.select(`SELECT DISTINCT ?n ?p ?o ?v ?created WHERE {
+      ?n ${propIris('P31').direct} ${iri(type)} .
+      VALUES ?p { ${[...direct.keys()].map((p) => `<${p}>`).join(' ')} }
+      ?n ?p ?o .
+      OPTIONAL { ?o rdf:value ?v }
+      OPTIONAL { ?n schema:dateCreated ?created }
+    }`)
+    return rows.flatMap((r) => {
+      const [node, target, property] = [idOf(r.n!.value), idOf(r.o!.value), direct.get(r.p!.value)]
+      return node && target && property ? [{ node, property, target, value: r.v?.value, created: r.created?.value }] : []
+    })
   }
 
   /** Labels stored in the personal graph, for personal nodes and referenced Wikidata entities alike. */

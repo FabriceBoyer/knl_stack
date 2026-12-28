@@ -119,6 +119,16 @@ const fr = {
   'action.refreshInterface': 'Rafraîchir l’interface', 'settings.interface': 'Interface', 'settings.version': 'Version du {0}',
   'settings.refreshHint': 'Recharge la dernière version en ignorant le cache du navigateur. Tes données, tes réglages et le cache Wikidata sont conservés.',
   'refresh.running': 'Rafraîchissement…', 'refresh.failed': 'Rafraîchissement impossible : {0}',
+  // Calendar and journal
+  'panel.calendar': 'Calendrier', 'panel.journal': 'Journal',
+  'action.showCalendar': 'Afficher le calendrier', 'action.showJournal': 'Afficher le journal',
+  'calendar.view': 'Vue du calendrier', 'calendar.month': 'Mois', 'calendar.week': 'Semaine', 'calendar.day': 'Jour', 'calendar.agenda': 'Planning',
+  'calendar.prev': 'Période précédente', 'calendar.next': 'Période suivante', 'calendar.today': 'Aujourd’hui',
+  'calendar.create': 'Nouveau rendez-vous', 'calendar.allDay': 'Journée', 'calendar.openDay': '{0}, rendez-vous : {1}',
+  'calendar.none': 'Aucun rendez-vous dans les {0} jours qui suivent.', 'calendar.failed': 'Rendez-vous indisponibles : {0}',
+  'calendar.every.day': 'Chaque jour', 'calendar.every.week': 'Chaque semaine', 'calendar.every.month': 'Chaque mois', 'calendar.every.year': 'Chaque année',
+  'journal.create': 'Nouvelle note', 'journal.none': 'Ton journal est vide. Écris une première note : elle apparaîtra ici, à sa date.',
+  'journal.failed': 'Journal indisponible : {0}',
 }
 export type Key = keyof typeof fr
 
@@ -226,6 +236,15 @@ const en: Record<Key, string> = {
   'action.refreshInterface': 'Refresh interface', 'settings.interface': 'Interface', 'settings.version': 'Version of {0}',
   'settings.refreshHint': 'Loads the latest version, ignoring the browser cache. Your data, settings and Wikidata cache are kept.',
   'refresh.running': 'Refreshing…', 'refresh.failed': 'Could not refresh: {0}',
+  'panel.calendar': 'Calendar', 'panel.journal': 'Journal',
+  'action.showCalendar': 'Show calendar', 'action.showJournal': 'Show journal',
+  'calendar.view': 'Calendar view', 'calendar.month': 'Month', 'calendar.week': 'Week', 'calendar.day': 'Day', 'calendar.agenda': 'Schedule',
+  'calendar.prev': 'Previous period', 'calendar.next': 'Next period', 'calendar.today': 'Today',
+  'calendar.create': 'New appointment', 'calendar.allDay': 'All day', 'calendar.openDay': '{0}, appointments: {1}',
+  'calendar.none': 'No appointment in the next {0} days.', 'calendar.failed': 'Appointments unavailable: {0}',
+  'calendar.every.day': 'Every day', 'calendar.every.week': 'Every week', 'calendar.every.month': 'Every month', 'calendar.every.year': 'Every year',
+  'journal.create': 'New entry', 'journal.none': 'Your journal is empty. Write a first entry: it will appear here, on its date.',
+  'journal.failed': 'Journal unavailable: {0}',
 }
 
 const dictionaries = { fr, en }

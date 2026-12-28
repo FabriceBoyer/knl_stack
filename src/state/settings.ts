@@ -7,6 +7,8 @@ export interface Settings {
   sparql: string
   lang: 'auto' | Lang
   theme: 'auto' | 'light' | 'dark'
+  /** Last calendar view used on this device. */
+  calendar: 'month' | 'week' | 'day' | 'agenda'
 }
 export const DEFAULTS: Settings = {
   server: 'https://oxigraph.tail100e32.ts.net/',
@@ -14,6 +16,7 @@ export const DEFAULTS: Settings = {
   sparql: 'https://query.wikidata.org/sparql',
   lang: 'auto',
   theme: 'auto',
+  calendar: 'month',
 }
 const KEY = 'knl-settings'
 
