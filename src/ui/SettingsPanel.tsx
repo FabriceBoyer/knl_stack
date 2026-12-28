@@ -1,9 +1,9 @@
-import { Download, Trash2 } from 'lucide-react'
+import { Download, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
 import { DEFAULTS } from '../state/settings'
-import { clearHistory, exportGraph, notify, reconnect, updateSettings, useStore, wikidata } from '../state/store'
-import { useT } from './hooks'
+import { clearHistory, exportGraph, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
+import { useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
 
 const isMixedContent = (server: string) => {
@@ -13,6 +13,7 @@ const isMixedContent = (server: string) => {
 
 export function SettingsPanel() {
   const t = useT()
+  const lang = useLang()
   const { settings, status, statusError, summaries } = useStore()
   const [server, setServer] = useState(settings.server)
   const [api, setApi] = useState(settings.api)
@@ -60,6 +61,12 @@ export function SettingsPanel() {
         <h3>{t('settings.theme')}</h3>
         <Segments value={settings.theme} onChange={(theme) => updateSettings({ theme })} label={t('settings.theme')}
           options={[['auto', 'settings.auto'], ['light', 'settings.light'], ['dark', 'settings.dark']]} />
+      </section>
+      <section>
+        <h3>{t('settings.interface')}</h3>
+        <p className="muted">{t('settings.version', new Date(__BUILD_DATE__).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'long', timeStyle: 'short' }))}</p>
+        <button className="button" onClick={() => void refreshInterface()}><RotateCw />{t('action.refreshInterface')}</button>
+        <small>{t('settings.refreshHint')}</small>
       </section>
       <section>
         <h3>{t('settings.cache')}</h3>

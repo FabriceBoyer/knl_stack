@@ -673,6 +673,27 @@ export function rememberAction(id: string) {
   if (loaded) repo.saveDoc('actions', JSON.stringify(recentActions)).catch(offline)
 }
 
+const REFRESH = 'refresh'
+/**
+ * Loads the latest interface whatever the browser kept. Personal data, settings and the
+ * Wikidata cache are not concerned.
+ */
+export async function refreshInterface() {
+  notify(t('refresh.running'))
+  await saveStack()
+  const page = location.origin + location.pathname
+  try {
+    // Replaces the cached page; the files it names change with each version.
+    const res = await fetch(page, { cache: 'reload' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  } catch (e) {
+    // Reloading now would replace a working page by a browser error.
+    return notify(t('refresh.failed', messageOf(e)))
+  }
+  // A new address also gets past the caches between the browser and the site.
+  location.replace(`${page}?${REFRESH}=${Date.now()}${location.hash}`)
+}
+
 /** Downloads both the knowledge and the app state, as standard N-Quads. */
 export async function exportGraph() {
   try {
@@ -688,6 +709,7 @@ export async function exportGraph() {
 }
 
 export function start() {
+  if (new URLSearchParams(location.search).has(REFRESH)) history.replaceState(null, '', location.pathname + location.hash)
   applyAppearance(get().settings)
   followHash()
   window.addEventListener('popstate', followHash)

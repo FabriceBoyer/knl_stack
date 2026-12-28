@@ -88,7 +88,9 @@ Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres lien
 | Pile | Les modifications en préparation |
 | Historique | Favoris, navigation, objets empilés ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
-| Réglages | Serveurs, langue, thème, cache, export |
+| Réglages | Serveurs, langue, thème, cache, export, version et rafraîchissement de l'interface |
+
+Si une ancienne version reste affichée après une mise à jour, **Réglages → Rafraîchir l'interface** recharge la dernière en ignorant le cache du navigateur, sans toucher à tes données.
 
 Glisse latéralement ou utilise les flèches du bas pour changer de panneau. Un écran large en affiche deux à quatre côte à côte. Le bouton **Actions** ouvre la palette, où les dernières actions utilisées passent en tête.
 

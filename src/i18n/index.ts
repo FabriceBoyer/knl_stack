@@ -114,6 +114,10 @@ const fr = {
   'place.insecure': 'La position exige une adresse HTTPS ou localhost.', 'place.searching': 'Recherche de la position…',
   'place.denied': 'Position refusée. Autorise-la pour ce site dans le navigateur.', 'place.unavailable': 'Position introuvable pour le moment.',
   'history.remove': 'Retirer {0} de l’historique',
+  // Interface refresh
+  'action.refreshInterface': 'Rafraîchir l’interface', 'settings.interface': 'Interface', 'settings.version': 'Version du {0}',
+  'settings.refreshHint': 'Recharge la dernière version en ignorant le cache du navigateur. Tes données, tes réglages et le cache Wikidata sont conservés.',
+  'refresh.running': 'Rafraîchissement…', 'refresh.failed': 'Rafraîchissement impossible : {0}',
 }
 export type Key = keyof typeof fr
 
@@ -217,6 +221,9 @@ const en: Record<Key, string> = {
   'place.insecure': 'Position needs an HTTPS or localhost address.', 'place.searching': 'Looking for your position…',
   'place.denied': 'Position refused. Allow it for this site in the browser.', 'place.unavailable': 'Position not available right now.',
   'history.remove': 'Remove {0} from history',
+  'action.refreshInterface': 'Refresh interface', 'settings.interface': 'Interface', 'settings.version': 'Version of {0}',
+  'settings.refreshHint': 'Loads the latest version, ignoring the browser cache. Your data, settings and Wikidata cache are kept.',
+  'refresh.running': 'Refreshing…', 'refresh.failed': 'Could not refresh: {0}',
 }
 
 const dictionaries = { fr, en }
