@@ -97,10 +97,10 @@ Les deux boutons de création préparent une pile, comme les modèles : l'élém
 | --- | --- |
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite |
-| Pile | Les modifications en préparation |
+| Pile | Les modifications en préparation, et toutes les opérations ; la grille de boutons défile |
 | Calendrier | Tes rendez-vous, par mois, semaine, jour ou en planning |
 | Journal | Tes notes de journal, jour par jour, la plus récente en haut |
-| Historique | Favoris, navigation, objets empilés ; la croix retire un élément de l'historique, sans toucher au graphe |
+| Historique | Favoris, navigation, objets empilés, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, thème, cache, export, version et rafraîchissement de l'interface |
 

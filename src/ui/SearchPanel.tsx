@@ -1,5 +1,5 @@
 import { CirclePlus, Search, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Key } from '../i18n'
 import { useStore } from '../state/store'
 import { EntityList } from './Entity'
@@ -25,20 +25,7 @@ export function SearchPanel() {
         e.preventDefault()
         document.querySelector<HTMLElement>('.search-results [data-nav]')?.focus()
       }}>
-        <div className="search-field">
-          <Search aria-hidden />
-          <input
-            ref={input} type="search" enterKeyHint="search" autoComplete="off" value={text}
-            aria-label={t('panel.search')} placeholder={t('search.placeholder')}
-            onChange={(e) => useStore.setState({ searchText: e.target.value })}
-          />
-          {text && (
-            <button className="icon-button" aria-label={t('search.clear')} title={t('search.clear')} onClick={() => {
-              useStore.setState({ searchText: '' })
-              input.current?.focus()
-            }}><X /></button>
-          )}
-        </div>
+        <SearchField ref={input} value={text} onChange={(searchText) => useStore.setState({ searchText })} label={t('panel.search')} placeholder={t('search.placeholder')} />
         <Segments value={kind} onChange={setKind} options={[['all', 'search.all'], ['nodes', 'search.nodes'], ['properties', 'search.properties']]} />
       </div>
       <div className="panel-scroll search-results" onKeyDown={arrowNavigation}>
@@ -60,6 +47,31 @@ export function SearchPanel() {
         </button>
       </div>
     </>
+  )
+}
+
+export function SearchField({ ref, value, onChange, label, placeholder }: {
+  ref?: RefObject<HTMLInputElement | null>
+  value: string
+  onChange: (text: string) => void
+  label: string
+  placeholder: string
+}) {
+  const t = useT()
+  const own = useRef<HTMLInputElement>(null)
+  const input = ref ?? own
+  return (
+    <div className="search-field">
+      <Search aria-hidden />
+      <input ref={input} type="search" enterKeyHint="search" autoComplete="off" value={value} aria-label={label} placeholder={placeholder}
+        onChange={(e) => onChange(e.target.value)} />
+      {value && (
+        <button className="icon-button" aria-label={t('search.clear')} title={t('search.clear')} onClick={() => {
+          onChange('')
+          input.current?.focus()
+        }}><X /></button>
+      )}
+    </div>
   )
 }
 

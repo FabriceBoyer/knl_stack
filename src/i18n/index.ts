@@ -129,6 +129,11 @@ const fr = {
   'calendar.every.day': 'Chaque jour', 'calendar.every.week': 'Chaque semaine', 'calendar.every.month': 'Chaque mois', 'calendar.every.year': 'Chaque année',
   'journal.create': 'Nouvelle note', 'journal.none': 'Ton journal est vide. Écris une première note : elle apparaîtra ici, à sa date.',
   'journal.failed': 'Journal indisponible : {0}',
+  // Stack operations
+  'stack.operations': 'Opérations de la pile', 'history.search': 'Filtrer l’historique',
+  'short.editNode': 'Modifier', 'short.deleteNode': 'Supprimer', 'short.duplicateLast': 'Dupliquer', 'short.swapLast': 'Échanger',
+  'short.addSelection': 'Sélection', 'short.create': 'Créer', 'short.templates': 'Modèles', 'short.saveTemplate': 'Enregistrer',
+  'short.pushNow': 'Maintenant', 'short.pushHere': 'Position', 'short.pushValue': 'Valeur',
 }
 export type Key = keyof typeof fr
 
@@ -245,6 +250,10 @@ const en: Record<Key, string> = {
   'calendar.every.day': 'Every day', 'calendar.every.week': 'Every week', 'calendar.every.month': 'Every month', 'calendar.every.year': 'Every year',
   'journal.create': 'New entry', 'journal.none': 'Your journal is empty. Write a first entry: it will appear here, on its date.',
   'journal.failed': 'Journal unavailable: {0}',
+  'stack.operations': 'Stack operations', 'history.search': 'Filter history',
+  'short.editNode': 'Edit', 'short.deleteNode': 'Delete', 'short.duplicateLast': 'Duplicate', 'short.swapLast': 'Swap',
+  'short.addSelection': 'Selection', 'short.create': 'Create', 'short.templates': 'Templates', 'short.saveTemplate': 'Save',
+  'short.pushNow': 'Now', 'short.pushHere': 'Position', 'short.pushValue': 'Value',
 }
 
 const dictionaries = { fr, en }

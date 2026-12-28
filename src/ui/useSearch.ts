@@ -7,7 +7,7 @@ import { useDebounced, useLang, useLoad } from './hooks'
 export type Kind = 'all' | 'nodes' | 'properties'
 
 /** Matches the labels already in memory, in any language. */
-function useLocalMatches(ids: EntityId[], text: string) {
+export function useLocalMatches(ids: EntityId[], text: string) {
   const summaries = useStore((s) => s.summaries)
   const words = fold(text).split(/\s+/).filter(Boolean)
   return ids.filter((id) => {

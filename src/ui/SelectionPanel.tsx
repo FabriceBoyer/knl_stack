@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Globe, ListPlus, PencilLine, Search, UserRou
 import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, tripleKey, type EntityId, type LinkRow } from '../core/model'
 import { action, isEnabled } from '../state/actions'
-import { currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, stepSelection, useStore, wikidata } from '../state/store'
+import { currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
 import { ClaimValue, EntityList, FavoriteButton, Mark } from './Entity'
 import { imageUrl, readableFacts } from './facts'
 import { arrowNavigation, useLang, useLoad, useT, useTexts } from './hooks'
@@ -107,7 +107,10 @@ function Selection({ id }: { id: EntityId }) {
         )}
       </div>
       <div className="panel-foot foot-row">
-        <button className="button" data-tone="stack" onClick={() => pushEntity(id)}><ListPlus />{t('entity.push')}</button>
+        <button className="button" data-tone="stack" onClick={() => {
+          pushEntity(id)
+          show('stack')
+        }}><ListPlus />{t('entity.push')}</button>
         {isEnabled(edit) && (
           <button className="icon-button" data-tone="stackable" aria-label={t('form.edit')} title={t('form.edit')} onClick={edit.run}><PencilLine /></button>
         )}

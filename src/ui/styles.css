@@ -339,3 +339,8 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 }
 .day-number span { height: 26px; }
 .agenda-row time { width: 6.8em; }
+
+/* Half a row shows at the edge: there is more to scroll to. */
+.tiles { max-height: 206px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+@media (min-width: 760px) and (min-height: 800px) { .tiles { max-height: 322px; } }
+.tile:focus-visible { outline-offset: -2px; }

@@ -112,6 +112,16 @@ function ActionButton({ id, short, primary, disabled }: { id: string; short: Key
   )
 }
 
+/** Every operation of the stack, most used first: the first rows show without scrolling. */
+const TILES: [string, Key][] = [
+  ['clear', 'short.clear'], ['removeLast', 'short.removeLast'], ['restoreLast', 'short.restoreLast'],
+  ['addLink', 'short.addLink'], ['removeLink', 'short.removeLink'], ['addJustification', 'short.addJustification'], ['showSearch', 'short.search'],
+  ['editNode', 'short.editNode'], ['deleteNode', 'short.deleteNode'], ['undo', 'action.undo'], ['redo', 'action.redo'],
+  ['addFavorite', 'short.addFavorite'], ['removeFavorite', 'short.removeFavorite'], ['duplicateLast', 'short.duplicateLast'], ['swapLast', 'short.swapLast'],
+  ['addSelection', 'short.addSelection'], ['create', 'short.create'], ['templates', 'short.templates'], ['saveTemplate', 'short.saveTemplate'],
+  ['pushMe', 'slots.me'], ['pushToday', 'calendar.today'], ['pushNow', 'short.pushNow'], ['pushHere', 'short.pushHere'], ['pushValue', 'short.pushValue'],
+]
+
 export function StackPanel() {
   const t = useT()
   const { items, check, checkError, busy } = useStore()
@@ -166,19 +176,9 @@ export function StackPanel() {
         {slots > 0 && (
           <button className="button" data-tone="template" onClick={() => openSlots()}><ListChecks />{t('slots.fillCount', slots)}</button>
         )}
-        <div className="tiles">
+        <div className="tiles" role="group" aria-label={t('stack.operations')}>
           <ActionButton id="apply" short="short.apply" primary disabled={problem || !check || busy !== null} />
-          <ActionButton id="clear" short="short.clear" />
-          <ActionButton id="removeLast" short="short.removeLast" />
-          <ActionButton id="restoreLast" short="short.restoreLast" />
-          <ActionButton id="addLink" short="short.addLink" />
-          <ActionButton id="removeLink" short="short.removeLink" />
-          <ActionButton id="addJustification" short="short.addJustification" />
-          <ActionButton id="showSearch" short="short.search" />
-          <ActionButton id="addFavorite" short="short.addFavorite" />
-          <ActionButton id="removeFavorite" short="short.removeFavorite" />
-          <ActionButton id="undo" short="action.undo" />
-          <ActionButton id="redo" short="action.redo" />
+          {TILES.map(([id, short]) => <ActionButton key={id} id={id} short={short} />)}
         </div>
       </div>
     </>
