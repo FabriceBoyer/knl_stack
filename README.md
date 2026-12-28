@@ -13,6 +13,8 @@ docker compose up -d --build
 | Interface | http://localhost:9051 | L'application web |
 | Graphe | http://localhost:9050 | Oxigraph (SPARQL), données dans le volume `graph-data` |
 
+L'application vise par défaut `https://oxigraph.tail100e32.ts.net/`. Pour utiliser le graphe de cette pile Docker, saisis `localhost:9050` (ou `/db`) dans **Réglages → Serveur de graphe**.
+
 Relance la même commande après chaque mise à jour du code : les données sont conservées. `docker compose down -v` les **efface**.
 
 Variables facultatives, dans un fichier `.env` :
@@ -24,6 +26,8 @@ Variables facultatives, dans un fichier `.env` :
 | `KNL_BIND` | `127.0.0.1` | Interface réseau ; `0.0.0.0` ouvre l'accès à tout le réseau local |
 
 ## Utiliser depuis le téléphone (HTTPS)
+
+L'application est publiée sur https://fabriceboyer.github.io/knl_stack/. Avec le serveur par défaut, il suffit que l'appareil soit connecté au réseau Tailscale. La suite concerne une autre installation.
 
 Sur le téléphone, `localhost` désigne le téléphone. Il faut donc une adresse HTTPS vers la machine qui fait tourner Docker. Le conteneur web relaie aussi le graphe sous `/db` : **un seul tunnel suffit**.
 

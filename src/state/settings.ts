@@ -9,7 +9,7 @@ export interface Settings {
   theme: 'auto' | 'light' | 'dark'
 }
 export const DEFAULTS: Settings = {
-  server: 'localhost:9050',
+  server: 'https://oxigraph.tail100e32.ts.net/',
   api: 'https://www.wikidata.org/w/api.php',
   sparql: 'https://query.wikidata.org/sparql',
   lang: 'auto',
@@ -24,7 +24,9 @@ export function loadSettings(): Settings {
     return DEFAULTS
   }
 }
-export const storeSettings = (s: Settings) => localStorage.setItem(KEY, JSON.stringify(s))
+/** Only what differs from the defaults is stored, so that a new default reaches existing users. */
+export const storeSettings = (s: Settings) =>
+  localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(s).filter(([k, v]) => v !== DEFAULTS[k as keyof Settings]))))
 export const resolveLang = (s: Settings): Lang => (s.lang === 'auto' ? systemLang() : s.lang)
 export const resolveTheme = (s: Settings) =>
   s.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : s.theme
