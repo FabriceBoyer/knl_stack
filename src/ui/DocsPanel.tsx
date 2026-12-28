@@ -1,0 +1,79 @@
+import { ACTIONS } from '../state/actions'
+import { useLang, useT } from './hooks'
+
+function Example({ lines }: { lines: [string, string][] }) {
+  return (
+    <ol className="doc-stack" reversed>
+      {lines.map(([kind, text]) => <li key={text} data-kind={kind}>{text}</li>)}
+    </ol>
+  )
+}
+
+const French = () => (
+  <>
+    <h3>Créer un lien</h3>
+    <p>La pile se lit <strong>de bas en haut</strong> : d’abord les éléments, puis l’opération qui les utilise.</p>
+    <Example lines={[['op', 'Ajouter un lien'], ['entity', 'ACME (objet)'], ['property', 'employeur (propriété)'], ['entity', 'Alice (sujet)']]} />
+    <p>Cherche chaque élément, déplie-le et empile-le, puis touche « Lier ». Si l’élément n’existe pas, « Créer et empiler » le prépare. Rien n’est écrit avant « Appliquer », et tout est écrit d’un coup ou pas du tout.</p>
+    <h3>Enchaîner</h3>
+    <p>Une pile peut contenir plusieurs phrases. Une justification s’ajoute juste après son lien : empile la source, puis « Justifier ». Pour un lien déjà enregistré, déplie-le dans la sélection et touche l’icône de lien pour l’empiler entier.</p>
+    <Example lines={[['op', 'Ajouter une justification'], ['entity', 'E-mail du 12 mars'], ['op', 'Ajouter un lien'], ['entity', 'ACME'], ['property', 'employeur'], ['entity', 'Alice']]} />
+    <h3>Se déplacer</h3>
+    <ul>
+      <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
+      <li>Un premier appui sur un nœud montre ses détails, un second le sélectionne.</li>
+      <li>Appui long sur un élément de la pile, puis glisse, pour le déplacer.</li>
+      <li>Au clavier : <kbd>Ctrl K</kbd> pour les actions, <kbd>↑</kbd> <kbd>↓</kbd> dans les listes, <kbd>Entrée</kbd> pour déplier puis sélectionner.</li>
+    </ul>
+    <h3>Reconnaître les nœuds</h3>
+    <ul className="doc-marks">
+      <li><span className="mark" /> Élément Wikidata</li>
+      <li><span className="mark" data-property /> Propriété Wikidata</li>
+      <li><span className="mark" data-personal /> Nœud personnel</li>
+      <li><span className="mark" data-property data-personal /> Propriété personnelle</li>
+    </ul>
+    <p>Les liens Wikidata sont en lecture seule. Tu peux en revanche ajouter tes propres liens sur n’importe quelle entité Wikidata.</p>
+    <h3>Toutes les actions</h3>
+  </>
+)
+const English = () => (
+  <>
+    <h3>Create a link</h3>
+    <p>The stack reads <strong>from bottom to top</strong>: items first, then the operation that uses them.</p>
+    <Example lines={[['op', 'Add link'], ['entity', 'ACME (object)'], ['property', 'employer (property)'], ['entity', 'Alice (subject)']]} />
+    <p>Search for each item, unfold it and add it to the stack, then tap “Link”. If an item does not exist, “Create and add to stack” prepares it. Nothing is written before “Apply”, and everything is written at once or not at all.</p>
+    <h3>Chain operations</h3>
+    <p>A stack can hold several sentences. A justification goes right after its link: add the source, then “Justify”. For a link that is already saved, unfold it in the selection and tap the link icon to add it whole.</p>
+    <Example lines={[['op', 'Add justification'], ['entity', 'Email of March 12'], ['op', 'Add link'], ['entity', 'ACME'], ['property', 'employer'], ['entity', 'Alice']]} />
+    <h3>Move around</h3>
+    <ul>
+      <li>Swipe left or right, or use the bottom arrows, to change panel.</li>
+      <li>Tap a node once for details, tap again to select it.</li>
+      <li>Long-press a stack item, then drag, to move it.</li>
+      <li>On a keyboard: <kbd>Ctrl K</kbd> for actions, <kbd>↑</kbd> <kbd>↓</kbd> in lists, <kbd>Enter</kbd> to unfold then select.</li>
+    </ul>
+    <h3>Recognise nodes</h3>
+    <ul className="doc-marks">
+      <li><span className="mark" /> Wikidata item</li>
+      <li><span className="mark" data-property /> Wikidata property</li>
+      <li><span className="mark" data-personal /> Personal node</li>
+      <li><span className="mark" data-property data-personal /> Personal property</li>
+    </ul>
+    <p>Wikidata links are read-only. You can still add your own links to any Wikidata entity.</p>
+    <h3>All actions</h3>
+  </>
+)
+
+export function DocsPanel() {
+  const t = useT()
+  return (
+    <div className="panel-scroll docs">
+      {useLang() === 'fr' ? <French /> : <English />}
+      <ul className="doc-actions">
+        {ACTIONS.map((a) => (
+          <li key={a.id}><span className="action-icon" data-tone={a.category}><a.icon /></span>{t(a.label)}{a.keys && <kbd>{a.keys}</kbd>}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}

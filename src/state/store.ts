@@ -1,0 +1,549 @@
+import { create } from 'zustand'
+import { WikidataCache } from '../core/cache'
+import {
+  isEntityId, isPersonal, labelOf, newEntityId, newItemId,
+  type Entity, type EntityId, type Statement, type Summary,
+} from '../core/model'
+import { buildChanges, checkStack, type Check } from '../core/plan'
+import { invert, toUpdate, type ChangeSet, type Quad } from '../core/rdf'
+import { Repository, type Dated } from '../core/repository'
+import { httpClient, normalizeServerUrl } from '../core/sparql'
+import type { NodeText, OpName, StackItem } from '../core/stack'
+import { CachedWikidata } from '../core/wikidata'
+import { translator } from '../i18n'
+import { applyAppearance, loadSettings, resolveLang, storeSettings, type Settings } from './settings'
+
+export const PANELS = ['search', 'selection', 'stack', 'history', 'docs', 'settings'] as const
+export type PanelId = (typeof PANELS)[number]
+export type HistoryTab = 'favorites' | 'nav' | 'stack'
+export type SheetId = 'palette' | 'create' | 'edit'
+
+/** One undoable step. `changes` is set when the stack was applied to the graph. */
+interface Edit {
+  before: StackItem[]
+  after: StackItem[]
+  changes?: ChangeSet
+}
+interface Toast {
+  text: string
+  undo?: boolean
+  key: number
+}
+
+interface State {
+  settings: Settings
+  status: 'connecting' | 'online' | 'offline'
+  statusError: string
+  /** Increases when the personal graph changes, so that open views reload their links. */
+  revision: number
+  summaries: Record<EntityId, Summary>
+
+  favorites: Dated
+  visited: Dated
+  stacked: Dated
+  recentActions: string[]
+
+  panel: PanelId
+  /** Increases on each explicit request to show a panel, as opposed to a swipe. */
+  panelRequest: number
+  historyTab: HistoryTab
+  sheet: SheetId | null
+  toast: Toast | null
+  searchText: string
+  /** Increases when the search field must take the focus. */
+  searchFocus: number
+
+  /** Visited selections of this session, like the back/forward list of a browser. */
+  trail: EntityId[]
+  position: number
+
+  items: StackItem[]
+  past: Edit[]
+  future: Edit[]
+  removed: StackItem[][]
+  check: Check | null
+  checkError: string
+  busy: 'checking' | 'applying' | null
+}
+
+export const useStore = create<State>()(() => ({
+  settings: loadSettings(),
+  status: 'connecting',
+  statusError: '',
+  revision: 0,
+  summaries: {},
+  favorites: new Map(),
+  visited: new Map(),
+  stacked: new Map(),
+  recentActions: [],
+  panel: 'search',
+  panelRequest: 0,
+  historyTab: 'favorites',
+  sheet: null,
+  toast: null,
+  searchText: '',
+  searchFocus: 0,
+  trail: [],
+  position: -1,
+  items: [],
+  past: [],
+  future: [],
+  removed: [],
+  check: null,
+  checkError: '',
+  busy: null,
+}))
+const get = useStore.getState
+const set = useStore.setState
+
+/* ---------- Services ---------- */
+export const wikidata = new CachedWikidata(() => get().settings, new WikidataCache(), (seconds) => notify(t('status.paused', seconds)))
+let repo = new Repository(httpClient(get().settings.server))
+export const repository = () => repo
+
+export const lang = () => resolveLang(get().settings)
+const t: ReturnType<typeof translator> = (key, ...params) => translator(lang())(key, ...params)
+export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+export const currentSelection = (s: State = get()): EntityId | undefined => s.trail[s.position]
+export const currentLabel = (id: EntityId) => labelOf(get().summaries[id], id, lang())
+
+export const notify = (text: string, undo = false) => set({ toast: { text, undo, key: Date.now() } })
+export const newestFirst = (dated: Dated): EntityId[] =>
+  [...dated].sort((a, b) => Date.parse(b[1]) - Date.parse(a[1])).map(([id]) => id)
+
+/* ---------- Labels, loaded in batches ---------- */
+const requested = new Set<EntityId>()
+let queue: EntityId[] = []
+
+const rememberSummaries = (list: Summary[]) =>
+  set((s) => ({ summaries: { ...s.summaries, ...Object.fromEntries(list.map((x) => [x.id, x])) } }))
+
+export function needSummary(id: EntityId) {
+  if (requested.has(id) || !isEntityId(id)) return
+  requested.add(id)
+  queue.push(id)
+  if (queue.length === 1) queueMicrotask(flushSummaries)
+}
+async function flushSummaries() {
+  const ids = queue
+  queue = []
+  const personal = ids.filter(isPersonal)
+  const remote = ids.filter((id) => !isPersonal(id))
+  const load = async (list: EntityId[], from: (ids: EntityId[]) => Promise<Summary[]>) => {
+    if (!list.length) return
+    try {
+      rememberSummaries(await from(list))
+    } catch {
+      // Allow another try the next time the entity is displayed.
+      for (const id of list) requested.delete(id)
+    }
+  }
+  await Promise.all([
+    load(personal, (l) => repo.summaries(l)),
+    // Offline, the copies kept in the personal graph still give readable names.
+    load(remote, (l) => wikidata.summaries(l).catch(() => repo.summaries(l))),
+  ])
+}
+export function rememberDrafts(items: StackItem[]) {
+  const drafts = items.flatMap((i) =>
+    i.kind === 'entity' && i.draft
+      ? [{ id: i.entity, labels: { [i.draft.lang]: i.draft.label }, descriptions: i.draft.description ? { [i.draft.lang]: i.draft.description } : {} }]
+      : [],
+  )
+  if (drafts.length) {
+    drafts.forEach((d) => requested.add(d.id))
+    rememberSummaries(drafts)
+  }
+}
+
+export async function loadEntity(id: EntityId): Promise<Entity | undefined> {
+  if (!isPersonal(id)) return wikidata.entity(id)
+  const summary = get().summaries[id] ?? (await repo.summaries([id]))[0]
+  return summary && { ...summary, aliases: {}, claims: [] }
+}
+
+/* ---------- Connection and synchronised state ---------- */
+let loaded = false
+let savedStack = '[]'
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+function offline(e: unknown) {
+  set({ status: 'offline', statusError: messageOf(e) })
+}
+
+function parseItems(json: string | undefined): StackItem[] {
+  try {
+    const list = JSON.parse(json ?? '[]')
+    return Array.isArray(list) ? list.filter((i) => i && typeof i.id === 'string' && typeof i.kind === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Reads favorites, histories and the stack. Local unsaved edits always win over the remote stack. */
+export async function sync(): Promise<void> {
+  const used = repo
+  try {
+    const state = await used.appState()
+    if (used !== repo) return // The server changed meanwhile.
+    const remote = parseItems(state.docs.stack)
+    const remoteJson = JSON.stringify(remote)
+    const local = get().items
+    const dirty = JSON.stringify(local) !== savedStack
+    let recentActions = get().recentActions
+    if (!loaded) {
+      try {
+        const list = JSON.parse(state.docs.actions ?? '[]')
+        if (Array.isArray(list) && !recentActions.length) recentActions = list
+      } catch { /* unreadable: start afresh */ }
+    }
+    set({ status: 'online', statusError: '', favorites: state.favorites, visited: state.visited, stacked: state.stacked, recentActions })
+    if (!loaded) {
+      // Previous/next go on from the shared history, whatever the device.
+      const { trail } = get()
+      const before = newestFirst(state.visited).reverse().filter((id) => !trail.includes(id)).slice(-50)
+      set((s) => ({ trail: [...before, ...trail], position: trail.length ? before.length + s.position : before.length - 1 }))
+    }
+    if (!loaded && dirty && remoteJson !== '[]') {
+      // Work prepared before the first connection goes on top of the saved stack.
+      const known = new Set(local.map((i) => i.id))
+      loaded = true
+      replaceItems([...remote.filter((i) => !known.has(i.id)), ...local])
+    } else if (!dirty && remoteJson !== savedStack) {
+      savedStack = remoteJson
+      set({ items: remote, past: [], future: [], removed: [] })
+      rememberDrafts(remote)
+    }
+    loaded = true
+    if (JSON.stringify(get().items) !== savedStack) scheduleSave()
+    void runCheck()
+  } catch (e) {
+    if (used === repo) offline(e)
+  }
+}
+
+function scheduleSave() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => void saveStack(), 300)
+}
+export async function saveStack() {
+  clearTimeout(saveTimer)
+  if (!loaded) return
+  const json = JSON.stringify(get().items)
+  if (json === savedStack) return
+  const previous = savedStack
+  savedStack = json
+  try {
+    await repo.saveDoc('stack', json)
+  } catch (e) {
+    savedStack = previous
+    offline(e)
+  }
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  const settings = { ...get().settings, ...patch }
+  const serverChanged = normalizeServerUrl(settings.server) !== normalizeServerUrl(get().settings.server)
+  storeSettings(settings)
+  applyAppearance(settings)
+  set({ settings })
+  if (serverChanged) {
+    // Another server is another graph: nothing from the previous one must leak into it.
+    clearTimeout(saveTimer)
+    repo = new Repository(httpClient(settings.server))
+    loaded = false
+    savedStack = '[]'
+    requested.clear()
+    set({
+      status: 'connecting', items: [], past: [], future: [], removed: [], check: null, summaries: {},
+      favorites: new Map(), visited: new Map(), stacked: new Map(), trail: [], position: -1, revision: get().revision + 1,
+    })
+    void sync()
+  }
+}
+export async function reconnect() {
+  set({ status: 'connecting' })
+  await sync()
+  if (get().status === 'online') set({ revision: get().revision + 1 })
+}
+
+/* ---------- Navigation ---------- */
+const hashFor = (panel: PanelId) => {
+  const id = currentSelection()
+  return panel === 'selection' && id ? `#/selection/${id}` : `#/${panel}`
+}
+export function show(panel: PanelId, options: { tab?: HistoryTab; replace?: boolean } = {}) {
+  set((s) => ({ panel, panelRequest: s.panelRequest + 1, historyTab: options.tab ?? s.historyTab, sheet: null }))
+  const hash = hashFor(panel)
+  if (hash === location.hash) return
+  if (options.replace) history.replaceState(null, '', hash)
+  else history.pushState(null, '', hash)
+}
+/** The user swiped to another panel: follow without adding a browser history entry. */
+export function settleOn(panel: PanelId) {
+  if (panel === get().panel) return
+  set({ panel })
+  history.replaceState(null, '', hashFor(panel))
+}
+export function neighbour(offset: 1 | -1, from: PanelId = get().panel): PanelId {
+  return PANELS[(PANELS.indexOf(from) + offset + PANELS.length) % PANELS.length]
+}
+export function focusSearch(text?: string) {
+  show('search')
+  set((s) => ({ searchFocus: s.searchFocus + 1, searchText: text ?? s.searchText }))
+}
+
+function recordVisit(id: EntityId) {
+  const at = new Date().toISOString()
+  set((s) => ({ visited: new Map(s.visited).set(id, at) }))
+  // Drafts are not in the graph yet; their history starts once they are created.
+  if (!isDraft(id)) repo.touch(id, 'lastVisited', at).catch(offline)
+}
+export function select(id: EntityId) {
+  set((s) => {
+    if (currentSelection(s) === id) return s
+    const trail = [...s.trail.slice(0, s.position + 1), id]
+    return { trail, position: trail.length - 1 }
+  })
+  recordVisit(id)
+  show('selection')
+}
+export function stepSelection(offset: 1 | -1) {
+  const { position, trail } = get()
+  if (!trail[position + offset]) return
+  set({ position: position + offset })
+  recordVisit(trail[position + offset])
+  show('selection')
+}
+/** Applies the address bar: first load, browser and Android back button. */
+export function followHash() {
+  const [, panel, id] = location.hash.split('/')
+  if (id && isEntityId(id) && id !== currentSelection()) {
+    const { trail, position } = get()
+    const near = [position - 1, position + 1].find((i) => trail[i] === id)
+    if (near !== undefined) set({ position: near })
+    else set({ trail: [...trail.slice(0, position + 1), id], position: position + 1 })
+  }
+  const target = PANELS.find((p) => p === panel) ?? 'search'
+  set((s) => ({ panel: target, panelRequest: s.panelRequest + 1, sheet: null }))
+}
+
+/* ---------- Stack ---------- */
+export const isDraft = (id: EntityId) => draftOf(id) !== undefined
+function draftOf(id: EntityId): NodeText | undefined {
+  for (const i of get().items) if (i.kind === 'entity' && i.entity === id && i.draft) return i.draft
+  return undefined
+}
+
+let checkRun = 0
+async function runCheck() {
+  const run = ++checkRun
+  const { items } = get()
+  if (!items.length) return set({ check: null, checkError: '', busy: null })
+  set({ busy: 'checking' })
+  try {
+    const check = await checkStack(items, repo, wikidata)
+    if (run === checkRun) set({ check, checkError: '', busy: null })
+  } catch (e) {
+    if (run === checkRun) set({ check: null, checkError: messageOf(e), busy: null })
+  }
+}
+
+/** Sets the stack without touching undo, saves it and checks it again. */
+function setItems(items: StackItem[], extra: Partial<State> = {}) {
+  set({ items, check: null, ...extra })
+  scheduleSave()
+  void runCheck()
+}
+/** While a stack is being written, editing it would desynchronise the graph and the undo list. */
+const locked = () => get().busy === 'applying'
+
+export function replaceItems(after: StackItem[], extra: Partial<State> = {}) {
+  if (locked()) return
+  const { items: before, past } = get()
+  setItems(after, { past: [...past, { before, after }].slice(-100), future: [], ...extra })
+}
+
+export function pushItems(...added: StackItem[]) {
+  const at = new Date().toISOString()
+  const ids = added.flatMap((i) => (i.kind === 'entity' ? [i.entity] : []))
+  replaceItems([...get().items, ...added])
+  if (!ids.length) return
+  set((s) => ({ stacked: new Map([...s.stacked, ...ids.map((id) => [id, at] as const)]) }))
+  for (const id of ids) if (!isDraft(id)) repo.touch(id, 'lastStacked', at).catch(offline)
+}
+export function pushEntity(id: EntityId) {
+  pushItems({ id: newItemId(), kind: 'entity', entity: id, draft: draftOf(id) })
+  notify(t('stack.pushed', currentLabel(id)), true)
+}
+export function pushStatement(statement: Statement) {
+  pushItems({ id: newItemId(), kind: 'statement', statement })
+  notify(t('stack.pushed', t('stack.link')), true)
+}
+export function pushOp(op: OpName) {
+  pushItems({ id: newItemId(), kind: 'op', op })
+}
+export function pushNew(kind: 'node' | 'property', draft: NodeText) {
+  const item: StackItem = { id: newItemId(), kind: 'entity', entity: newEntityId(kind), draft }
+  rememberDrafts([item])
+  pushItems(item)
+}
+export function pushEdit(entity: EntityId, text: NodeText) {
+  pushItems({ id: newItemId(), kind: 'entity', entity }, { id: newItemId(), kind: 'op', op: 'editNode', text })
+}
+export function removeItem(id: string) {
+  const { items, removed } = get()
+  const item = items.find((i) => i.id === id)
+  if (item) replaceItems(items.filter((i) => i !== item), { removed: [...removed, [item]] })
+}
+export function clearStack() {
+  const { items, removed } = get()
+  if (!items.length) return
+  replaceItems([], { removed: [...removed, items] })
+  notify(t('stack.cleared'), true)
+}
+export function restoreLast() {
+  const { items, removed } = get()
+  const group = removed.at(-1)
+  if (!group) return
+  // Undo may already have brought some of them back.
+  const present = new Set(items.map((i) => i.id))
+  const back = group.filter((i) => !present.has(i.id))
+  if (back.length) replaceItems([...items, ...back], { removed: removed.slice(0, -1) })
+  else set({ removed: removed.slice(0, -1) })
+}
+
+const personalNodes = (quads: Quad[]) =>
+  quads.flatMap((q) => (/rdf:type|#type>$/.test(q.p) ? (q.s.match(/^<urn:knl:entity:(\w+)>$/)?.[1] ?? []) : []))
+
+/** The graph was written: labels, links and favorites may all have changed. */
+async function afterWrite(changes: ChangeSet) {
+  const ids = [...changes.insert, ...changes.remove].flatMap((q) => q.s.match(/^<urn:knl:entity:(\w+)>$/)?.[1] ?? [])
+  for (const id of new Set(ids)) requested.delete(id)
+  set((s) => {
+    const summaries = { ...s.summaries }
+    for (const id of ids) delete summaries[id]
+    return { summaries, revision: s.revision + 1 }
+  })
+  rememberDrafts(get().items)
+  for (const id of new Set(ids)) needSummary(id)
+  // Histories must not keep nodes that no longer exist, for instance after undoing a creation.
+  await Promise.all(personalNodes(changes.remove).map((id) => repo.forgetHistory(id))).catch(offline)
+  await sync()
+}
+
+export async function applyStack() {
+  const { items, busy } = get()
+  if (!items.length || busy === 'applying') return
+  checkRun++ // Cancels a running check.
+  set({ busy: 'applying' })
+  try {
+    // Checked again right before writing: another device may have changed the graph.
+    const check = await checkStack(items, repo, wikidata)
+    if (check.error) return set({ check, checkError: '', busy: null })
+    const changes = await buildChanges(check, repo, wikidata)
+    await repo.client.update(toUpdate(changes))
+    set((s) => ({
+      busy: null, items: [], check: null, future: [],
+      past: [...s.past, { before: items, after: [], changes }].slice(-100),
+    }))
+    const at = new Date().toISOString()
+    await Promise.all(personalNodes(changes.insert).map((id) => repo.touch(id, 'lastStacked', at)))
+    await saveStack()
+    await afterWrite(changes)
+    notify(t('stack.applied'), true)
+  } catch (e) {
+    set({ busy: null, checkError: messageOf(e) })
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+async function travel(direction: 'undo' | 'redo') {
+  if (locked()) return
+  const { past, future } = get()
+  const edit = direction === 'undo' ? past.at(-1) : future.at(-1)
+  if (!edit) return
+  if (edit.changes) {
+    checkRun++
+    set({ busy: 'applying' })
+    try {
+      await repo.client.update(toUpdate(direction === 'undo' ? invert(edit.changes) : edit.changes))
+    } catch (e) {
+      set({ busy: null })
+      return notify(t('stack.failed', messageOf(e)))
+    }
+    set({ busy: null })
+  }
+  if (direction === 'undo') setItems(edit.before, { past: past.slice(0, -1), future: [...future, edit] })
+  else setItems(edit.after, { past: [...past, edit], future: future.slice(0, -1) })
+  if (edit.changes) {
+    await saveStack()
+    await afterWrite(direction === 'undo' ? invert(edit.changes) : edit.changes)
+  }
+}
+export const undo = () => travel('undo')
+export const redo = () => travel('redo')
+
+/** The star on a node acts at once, without going through the stack. */
+export async function toggleFavorite(id: EntityId) {
+  const op: OpName = get().favorites.has(id) ? 'removeFavorite' : 'addFavorite'
+  try {
+    const check = await checkStack(
+      [{ id: 'node', kind: 'entity', entity: id }, { id: 'op', kind: 'op', op }], repo, wikidata,
+    )
+    // "Already done" on another device is the wanted result.
+    if (!check.error) await repo.client.update(toUpdate(await buildChanges(check, repo, wikidata)))
+    await sync()
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+export async function clearHistory(which: 'lastVisited' | 'lastStacked') {
+  try {
+    await repo.clearHistory(which)
+    await sync()
+    notify(t('settings.cleared'))
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+export async function refreshFromWikidata(id: EntityId) {
+  await wikidata.cache.forget(id)
+  requested.delete(id)
+  needSummary(id)
+  set((s) => ({ revision: s.revision + 1 }))
+}
+
+export function rememberAction(id: string) {
+  const recentActions = [id, ...get().recentActions.filter((a) => a !== id)]
+  set({ recentActions })
+  if (loaded) repo.saveDoc('actions', JSON.stringify(recentActions)).catch(offline)
+}
+
+/** Downloads both the knowledge and the app state, as standard N-Quads. */
+export async function exportGraph() {
+  try {
+    const res = await fetch(`${normalizeServerUrl(get().settings.server)}/store`, { headers: { Accept: 'application/n-quads' } })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const url = URL.createObjectURL(await res.blob())
+    const a = Object.assign(document.createElement('a'), { href: url, download: `knl-${new Date().toISOString().slice(0, 10)}.nq` })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+export function start() {
+  applyAppearance(get().settings)
+  followHash()
+  window.addEventListener('popstate', followHash)
+  window.addEventListener('hashchange', followHash)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void saveStack()
+    else void sync()
+  })
+  void sync()
+}

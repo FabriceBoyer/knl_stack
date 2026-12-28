@@ -1,0 +1,77 @@
+import { Download, Trash2 } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { normalizeServerUrl } from '../core/sparql'
+import { DEFAULTS } from '../state/settings'
+import { clearHistory, exportGraph, notify, reconnect, updateSettings, useStore, wikidata } from '../state/store'
+import { useT } from './hooks'
+import { Segments } from './SearchPanel'
+
+const isMixedContent = (server: string) => {
+  const url = normalizeServerUrl(server)
+  return location.protocol === 'https:' && /^http:\/\/(?!localhost|127\.|\[::1\])/i.test(url)
+}
+
+export function SettingsPanel() {
+  const t = useT()
+  const { settings, status, statusError, summaries } = useStore()
+  const [server, setServer] = useState(settings.server)
+  const [api, setApi] = useState(settings.api)
+  const [sparql, setSparql] = useState(settings.sparql)
+  const [count, setCount] = useState(0)
+  useEffect(() => void wikidata.cache.count().then(setCount), [summaries])
+
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    const patch = { server: server.trim() || DEFAULTS.server, api: api.trim() || DEFAULTS.api, sparql: sparql.trim() || DEFAULTS.sparql }
+    setServer(patch.server)
+    setApi(patch.api)
+    setSparql(patch.sparql)
+    const same = patch.server === settings.server
+    updateSettings(patch)
+    if (same) void reconnect()
+  }
+  return (
+    <div className="panel-scroll settings">
+      <form onSubmit={save}>
+        <label>{t('settings.server')}
+          <input value={server} onChange={(e) => setServer(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder={DEFAULTS.server} />
+          <small>{t('settings.serverHint')}</small>
+        </label>
+        <p className="notice" role="status" data-tone={status === 'online' ? 'ok' : status === 'offline' ? 'error' : undefined}>
+          {status === 'offline' ? t('settings.offline', statusError) : t(`settings.${status}`)}
+        </p>
+        {isMixedContent(server) && <p className="notice" data-tone="error">{t('settings.mixed')}</p>}
+        <label>{t('settings.api')}
+          <input value={api} onChange={(e) => setApi(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} />
+        </label>
+        <label>{t('settings.sparql')}
+          <input value={sparql} onChange={(e) => setSparql(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} />
+          <small>{t('settings.sparqlHint')}</small>
+        </label>
+        <button className="button" data-primary>{t('settings.save')}</button>
+      </form>
+      <section>
+        <h3>{t('settings.lang')}</h3>
+        <div className="segments" role="group" aria-label={t('settings.lang')}>
+          {([['auto', t('settings.auto')], ['fr', 'Français'], ['en', 'English']] as const).map(([v, label]) => (
+            <button key={v} aria-pressed={settings.lang === v} onClick={() => updateSettings({ lang: v })}>{label}</button>
+          ))}
+        </div>
+        <h3>{t('settings.theme')}</h3>
+        <Segments value={settings.theme} onChange={(theme) => updateSettings({ theme })} label={t('settings.theme')}
+          options={[['auto', 'settings.auto'], ['light', 'settings.light'], ['dark', 'settings.dark']]} />
+      </section>
+      <section>
+        <h3>{t('settings.cache')}</h3>
+        <p className="muted">{t('settings.cacheCount', count)}</p>
+        <button className="button" onClick={() => void wikidata.cache.clear().then(() => { setCount(0); notify(t('settings.cleared')) })}><Trash2 />{t('settings.clearCache')}</button>
+      </section>
+      <section>
+        <h3>{t('settings.data')}</h3>
+        <button className="button" disabled={status !== 'online'} onClick={() => void exportGraph()}><Download />{t('action.export')}</button>
+        <button className="button" disabled={status !== 'online'} onClick={() => void clearHistory('lastVisited')}><Trash2 />{t('settings.clearNav')}</button>
+        <button className="button" disabled={status !== 'online'} onClick={() => void clearHistory('lastStacked')}><Trash2 />{t('settings.clearStacked')}</button>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,161 @@
+# KNL Stack
+
+Éditeur de graphe de connaissances personnel, pensé pour le téléphone. Les entités qui existent déjà viennent de Wikidata ; tes propres nœuds et liens vont dans ton serveur [Oxigraph](https://github.com/oxigraph/oxigraph). Toute modification se prépare dans une **pile d'actions**, puis s'applique d'un coup.
+
+## Démarrer
+
+```bash
+docker compose up -d --build
+```
+
+| Service | Adresse | Rôle |
+| --- | --- | --- |
+| Interface | http://localhost:9051 | L'application web |
+| Graphe | http://localhost:9050 | Oxigraph (SPARQL), données dans le volume `graph-data` |
+
+Relance la même commande après chaque mise à jour du code : les données sont conservées. `docker compose down -v` les **efface**.
+
+Variables facultatives, dans un fichier `.env` :
+
+| Variable | Défaut | Effet |
+| --- | --- | --- |
+| `KNL_WEB_PORT` | `9051` | Port de l'interface |
+| `KNL_GRAPH_PORT` | `9050` | Port du graphe |
+| `KNL_BIND` | `127.0.0.1` | Interface réseau ; `0.0.0.0` ouvre l'accès à tout le réseau local |
+
+## Utiliser depuis le téléphone (HTTPS)
+
+Sur le téléphone, `localhost` désigne le téléphone. Il faut donc une adresse HTTPS vers la machine qui fait tourner Docker. Le conteneur web relaie aussi le graphe sous `/db` : **un seul tunnel suffit**.
+
+Exemple avec [Tailscale](https://tailscale.com/kb/1312/serve), installé sur les deux appareils :
+
+```bash
+tailscale serve --bg 9051
+```
+
+1. Ouvre l'adresse `https://…ts.net` affichée.
+2. Dans **Réglages → Serveur de graphe**, saisis `/db` et enregistre.
+3. Dans Chrome, « Ajouter à l'écran d'accueil » donne une icône et le plein écran.
+
+La version GitHub Pages fonctionne avec le même tunnel : saisis `https://…ts.net/db` comme serveur. Sans tunnel, elle n'atteint qu'un serveur situé sur la même machine que le navigateur, et Chrome peut demander l'autorisation d'accéder au réseau local.
+
+> **Sécurité.** Il n'y a aucune authentification : qui atteint le serveur peut lire et modifier toutes tes données. Garde le tunnel privé (Tailscale *Serve*, pas *Funnel*). De plus, le CORS est ouvert pour permettre l'usage depuis GitHub Pages : tant que le graphe tourne, une page web visitée sur la même machine peut tenter de l'interroger. Si tu n'utilises que `/db`, retire `--cors` de `compose.yaml`.
+
+## Mode d'emploi
+
+### La pile d'actions
+
+Elle se lit **de bas en haut** : les éléments d'abord, puis l'opération qui les utilise.
+
+```
+Ajouter une justification   ← 6
+E-mail du 12 mars           ← 5
+Ajouter un lien             ← 4
+ACME                        ← 3  objet
+employeur (P108)            ← 2  propriété
+Alice                       ← 1  sujet
+```
+
+- La pile est vérifiée en direct. L'élément fautif est encadré et le problème expliqué ; sinon, les effets sont résumés en clair.
+- **Appliquer** écrit tout en une transaction, ou rien. **Annuler** défait aussi une pile déjà appliquée, tant que la page n'est pas rechargée.
+- Appui long puis glisser pour réordonner (poignée et flèches au clavier).
+- « Créer et empiler » prépare un nœud ou une propriété à toi ; il n'est créé qu'à l'application.
+- Pour justifier ou supprimer un lien existant, déplie-le dans la sélection et empile le lien entier.
+- « Supprimer un nœud » supprime aussi ses liens et les justifications qui le citent.
+
+Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres liens à toute entité Wikidata.
+
+### Les panneaux
+
+| Panneau | Contenu |
+| --- | --- |
+| Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
+| Sélection | Détails du nœud, liens entrants et sortants ; tes liens apparaissent en premier |
+| Pile | Les modifications en préparation |
+| Historique | Favoris, navigation, objets empilés |
+| Documentation | L'aide, dans l'application |
+| Réglages | Serveurs, langue, thème, cache, export |
+
+Glisse latéralement ou utilise les flèches du bas pour changer de panneau. Un écran large en affiche deux à quatre côte à côte. Le bouton **Actions** ouvre la palette, où les dernières actions utilisées passent en tête.
+
+| Raccourci | Effet |
+| --- | --- |
+| `Ctrl K` | Palette d'actions |
+| `/` | Recherche |
+| `↑` `↓`, `Entrée` | Parcourir une liste (en boucle), déplier puis sélectionner |
+| `Ctrl Entrée` | Appliquer la pile |
+| `Ctrl Z`, `Ctrl Maj Z` | Annuler, rétablir |
+
+### Sauvegarder et restaurer
+
+L'action **Exporter mon graphe** télécharge tout au format N-Quads. Pour restaurer :
+
+```bash
+curl -X POST http://localhost:9050/store -H 'Content-Type: application/n-quads' --data-binary @knl-2026-01-01.nq
+```
+
+## Fonctionnement
+
+### Où sont les données
+
+| Donnée | Emplacement |
+| --- | --- |
+| Nœuds, liens, justifications | Oxigraph, graphe par défaut |
+| Favoris, historiques, pile en cours, dernières actions | Oxigraph, graphe `urn:knl:graph:app` ; partagés entre appareils |
+| Cache Wikidata | IndexedDB du navigateur, sans expiration |
+| Réglages, liste d'annulation | Navigateur |
+
+Si deux appareils modifient la pile en même temps, la dernière écriture gagne. Un appareil relit l'état commun quand il revient au premier plan.
+
+### Modèle RDF
+
+Les liens suivent la forme de Wikidata : un triplet direct, facile à interroger, et un nœud *déclaration* qui porte les justifications.
+
+```turtle
+<urn:knl:entity:Nalice> wdt:P108 <urn:knl:entity:Nacme> ;
+                        p:P108   <urn:knl:statement:s1> .
+<urn:knl:statement:s1>  a wikibase:Statement ;
+    ps:P108 <urn:knl:entity:Nacme> ;
+    knl:subject … ; knl:property wd:P108 ; knl:object … ;
+    prov:wasDerivedFrom <urn:knl:reference:s1-Nmail> .
+<urn:knl:reference:s1-Nmail> a wikibase:Reference ; pr:P248 <urn:knl:entity:Nmail> .
+```
+
+Les libellés des entités Wikidata utilisées sont copiés, pour que le graphe reste lisible seul. **Pourquoi Oxigraph** : SPARQL 1.1 en lecture et écriture, transactions, persistance et CORS intégrés. QLever vise surtout de très gros graphes en lecture, et Dgraph ne parle pas SPARQL.
+
+### Wikidata et QLever
+
+La recherche et les détails passent par l'API Wikidata, les liens entrants par SPARQL. Chaque réponse est mise en cache ; seules deux requêtes partent à la fois, et toutes attendent si Wikidata demande une pause. « Relire la sélection sur Wikidata » rafraîchit une entité.
+
+Un serveur QLever local peut déjà remplacer le point d'accès SPARQL dans les réglages. Pour lui confier aussi la recherche et les détails, il faudra écrire une autre implémentation de l'interface `WikidataSource` (`src/core/wikidata.ts`).
+
+## Développer
+
+Node 22 ou plus.
+
+```bash
+npm ci
+```
+
+```bash
+docker compose up -d graph
+```
+
+```bash
+npm run dev
+```
+
+`npm test` exécute le moteur de pile contre un vrai Oxigraph en mémoire ; `npm run lint` et `npm run build` complètent la vérification.
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/core` | Modèle, RDF, moteur de pile, accès aux graphes ; sans React |
+| `src/state` | État de l'application, réglages, liste des actions |
+| `src/ui` | Panneaux et styles |
+| `src/i18n` | Textes français et anglais |
+
+Pour ajouter une action, ajoute une entrée dans `src/state/actions.ts` : palette et documentation la reprennent.
+
+### Déploiement
+
+La CI vérifie le code et la pile Docker à chaque push. Sur `main`, elle publie ensuite sur GitHub Pages. À activer une fois : **Settings → Pages → Source : GitHub Actions**.

@@ -1,0 +1,191 @@
+import { fold, tripleKey, type EntityId, type Statement, type Summary, type Triple } from './model'
+import { APP_GRAPH, PREFIXES, idOf, iri, literal, propIris, statementIri, type Quad } from './rdf'
+import type { Row, SparqlClient, Term } from './sparql'
+
+export type Dated = Map<EntityId, string>
+export interface AppState {
+  favorites: Dated
+  visited: Dated
+  stacked: Dated
+  docs: Record<string, string>
+}
+
+export function serializeTerm(t: Term): string {
+  if (t.type === 'uri') {
+    if (/[<>"{}|^`\\\s]/.test(t.value)) throw new Error(`Invalid IRI: ${t.value}`)
+    return `<${t.value}>`
+  }
+  if (t.type === 'bnode') throw new Error('Blank nodes are not used by this application')
+  if (t['xml:lang']) return literal(t.value, t['xml:lang'])
+  return literal(t.value, t.datatype ? `<${t.datatype}>` : undefined)
+}
+
+const VARIANTS: Record<string, string> = {
+  a: 'aàáâãäå', c: 'cç', e: 'eèéêë', i: 'iìíîï', n: 'nñ', o: 'oòóôõö', u: 'uùúûü', y: 'yýÿ',
+}
+/** Regular expression matching a text whatever its case and accents. */
+export const looseRegex = (text: string) =>
+  [...fold(text)]
+    .map((c) => (VARIANTS[c] ? `[${VARIANTS[c]}]` : c.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&').replace('\\-', '-').replace('\\/', '/')))
+    .join('')
+
+function quadsFrom(rows: Row[], g?: string): Quad[] {
+  return rows.map((r) => ({ s: serializeTerm(r.s!), p: serializeTerm(r.p!), o: serializeTerm(r.o!), g }))
+}
+
+/** Reads the personal graph. All writes go through change sets (see plan.ts) except app state. */
+export class Repository {
+  constructor(readonly client: SparqlClient) {}
+
+  private select(query: string) {
+    return this.client.select(PREFIXES + query)
+  }
+
+  private async statements(where: string): Promise<Statement[]> {
+    const rows = await this.select(`SELECT ?st ?s ?p ?o ?j WHERE {
+      ${where}
+      ?st knl:subject ?s ; knl:property ?p ; knl:object ?o .
+      OPTIONAL { ?st prov:wasDerivedFrom/pr:P248 ?j }
+    }`)
+    const found = new Map<string, Statement>()
+    for (const r of rows) {
+      const [id, s, p, o] = [r.st, r.s, r.p, r.o].map((t) => idOf(t!.value))
+      if (!id || !s || !p || !o) continue
+      const st = found.get(id) ?? { id, s, p, o, justifications: [] }
+      const j = r.j && idOf(r.j.value)
+      if (j && !st.justifications.includes(j)) st.justifications.push(j)
+      found.set(id, st)
+    }
+    return [...found.values()]
+  }
+
+  /** Every personal link that uses the entity as subject, object or property. */
+  statementsAbout(id: EntityId): Promise<Statement[]> {
+    const x = iri(id)
+    return this.statements(
+      `{ SELECT DISTINCT ?st WHERE { { ?st knl:subject ${x} } UNION { ?st knl:object ${x} } UNION { ?st knl:property ${x} } } }`,
+    )
+  }
+
+  async statementsMatching(triples: Triple[]): Promise<Map<string, Statement>> {
+    if (!triples.length) return new Map()
+    const values = triples.map((t) => `(${iri(t.s)} ${iri(t.p)} ${iri(t.o)})`).join(' ')
+    const list = await this.statements(`VALUES (?s ?p ?o) { ${values} }`)
+    return new Map(list.map((s) => [tripleKey(s), s]))
+  }
+
+  /** Labels stored in the personal graph, for personal nodes and referenced Wikidata entities alike. */
+  async summaries(ids: EntityId[]): Promise<Summary[]> {
+    if (!ids.length) return []
+    const rows = await this.select(`SELECT ?e ?p ?text WHERE {
+      VALUES ?e { ${[...new Set(ids)].map(iri).join(' ')} }
+      VALUES ?p { rdf:type rdfs:label schema:description }
+      ?e ?p ?text
+    }`)
+    const found = new Map<EntityId, Summary>()
+    for (const r of rows) {
+      const id = idOf(r.e!.value)!
+      const s = found.get(id) ?? { id, labels: {}, descriptions: {} }
+      found.set(id, s)
+      const kind = r.p!.value
+      if (kind.endsWith('label')) s.labels[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
+      else if (kind.endsWith('description')) s.descriptions[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
+    }
+    return [...found.values()]
+  }
+
+  async search(text: string): Promise<EntityId[]> {
+    const rows = await this.select(`SELECT DISTINCT ?e WHERE {
+      ?e a ?type ; rdfs:label ?label .
+      FILTER(REGEX(STR(?label), ${literal(looseRegex(text))}, "i"))
+    } LIMIT 40`)
+    return rows.flatMap((r) => idOf(r.e!.value) ?? [])
+  }
+
+  /** Exact triples of a favorite, needed to delete it. */
+  async favoriteQuads(id: EntityId): Promise<Quad[]> {
+    const rows = await this.select(
+      `SELECT ?o WHERE { GRAPH ${APP_GRAPH} { ${iri(id)} knl:favoritedAt ?o } }`,
+    )
+    return rows.map((r) => ({ s: iri(id), p: 'knl:favoritedAt', o: serializeTerm(r.o!), g: APP_GRAPH }))
+  }
+
+  async textQuads(id: EntityId): Promise<Quad[]> {
+    const s = iri(id)
+    return quadsFrom(
+      await this.select(`SELECT ?s ?p ?o WHERE {
+        VALUES ?s { ${s} } VALUES ?p { rdfs:label schema:description } ?s ?p ?o }`),
+    )
+  }
+
+  /** Everything that makes up the given links, references included. */
+  async statementQuads(list: Statement[]): Promise<Quad[]> {
+    if (!list.length) return []
+    const values = list.map((s) => statementIri(s.id)).join(' ')
+    const rows = await this.select(`SELECT DISTINCT ?s ?p ?o WHERE {
+      VALUES ?st { ${values} }
+      { ?st ?p ?o BIND(?st AS ?s) }
+      UNION { ?s ?p ?st BIND(?st AS ?o) }
+      UNION { ?st prov:wasDerivedFrom ?s . ?s ?p ?o }
+    }`)
+    const direct = list.map((t) => ({ s: iri(t.s), p: propIris(t.p).direct, o: iri(t.o) }))
+    return [...quadsFrom(rows), ...direct]
+  }
+
+  /** Everything to delete with a node: its texts, its links, and justifications that cite it. */
+  async nodeQuads(id: EntityId): Promise<Quad[]> {
+    const x = iri(id)
+    const [links, own, cited, app] = await Promise.all([
+      this.statementsAbout(id).then((l) => this.statementQuads(l)),
+      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated } ?s ?p ?o }`),
+      this.select(`SELECT DISTINCT ?s ?p ?o WHERE {
+        ?ref a wikibase:Reference ; pr:P248 ${x} .
+        { ?ref ?p ?o BIND(?ref AS ?s) } UNION { ?s ?p ?ref BIND(?ref AS ?o) }
+      }`),
+      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } GRAPH ${APP_GRAPH} { ?s ?p ?o } }`),
+    ])
+    return [...links, ...quadsFrom(own), ...quadsFrom(cited), ...quadsFrom(app, APP_GRAPH)]
+  }
+
+  /* ---------- Application state ---------- */
+
+  async appState(): Promise<AppState> {
+    const rows = await this.select(`SELECT ?s ?p ?o WHERE { GRAPH ${APP_GRAPH} { ?s ?p ?o } }`)
+    const state: AppState = { favorites: new Map(), visited: new Map(), stacked: new Map(), docs: {} }
+    const byPredicate: Record<string, Dated> = {
+      favoritedAt: state.favorites, lastVisited: state.visited, lastStacked: state.stacked,
+    }
+    for (const r of rows) {
+      const name = r.p!.value.split(':').pop()!
+      const id = idOf(r.s!.value)
+      if (id && byPredicate[name]) byPredicate[name].set(id, r.o!.value)
+      else if (name === 'json') state.docs[r.s!.value.split(':').pop()!] = r.o!.value
+    }
+    return state
+  }
+
+  /** One record per node and history: the latest date replaces the previous one. */
+  async touch(id: EntityId, history: 'lastVisited' | 'lastStacked', at: string): Promise<void> {
+    const s = iri(id)
+    await this.client.update(`${PREFIXES}
+      DELETE { GRAPH ${APP_GRAPH} { ${s} knl:${history} ?old } } INSERT { GRAPH ${APP_GRAPH} { ${s} knl:${history} ${literal(at, 'xsd:dateTime')} } }
+      WHERE { OPTIONAL { GRAPH ${APP_GRAPH} { ${s} knl:${history} ?old } } }`)
+  }
+
+  async clearHistory(history: 'lastVisited' | 'lastStacked'): Promise<void> {
+    await this.client.update(`${PREFIXES} DELETE WHERE { GRAPH ${APP_GRAPH} { ?s knl:${history} ?at } }`)
+  }
+
+  async forgetHistory(id: EntityId): Promise<void> {
+    await this.client.update(`${PREFIXES} DELETE { GRAPH ${APP_GRAPH} { ?s ?p ?at } } WHERE {
+      VALUES ?s { ${iri(id)} } VALUES ?p { knl:lastVisited knl:lastStacked } GRAPH ${APP_GRAPH} { ?s ?p ?at } }`)
+  }
+
+  async saveDoc(name: 'stack' | 'actions', json: string): Promise<void> {
+    const s = `<urn:knl:state:${name}>`
+    await this.client.update(`${PREFIXES}
+      DELETE { GRAPH ${APP_GRAPH} { ${s} knl:json ?old } } INSERT { GRAPH ${APP_GRAPH} { ${s} knl:json ${literal(json)} } }
+      WHERE { OPTIONAL { GRAPH ${APP_GRAPH} { ${s} knl:json ?old } } }`)
+  }
+}
+

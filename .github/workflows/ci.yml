@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - name: Check the site, a write and a read through /db
+        run: |
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:9051/
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://localhost:9051/db/update \
+            -H 'Content-Type: application/sparql-update' -d 'INSERT DATA { <urn:a> <urn:b> "ok" }'
+          docker compose restart graph
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://localhost:9050/query \
+            -H 'Content-Type: application/sparql-query' -H 'Accept: application/sparql-results+json' \
+            -d 'SELECT ?o { <urn:a> <urn:b> ?o }' | grep '"ok"'
+      - if: failure()
+        run: docker compose logs
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [build, docker]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
