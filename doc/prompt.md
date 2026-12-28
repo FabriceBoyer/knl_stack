@@ -28,10 +28,10 @@ Les différents panneaux sont :
     -Undo
     -Redo
     ... (n'hésite pas à suggérer d'autres)
-* recherche dans les noeuds (last used first) Favorites then stack then nav then wikidata. Lors d'un click le noeud est étendu pour afficher des détails est être d'avoir choisi le bon
+* recherche dans les noeuds (last used first) Favorites puis stack puis navigation puis wikidata. Lors d'un click le noeud est étendu pour afficher des détails est être sur d'avoir choisi le bon, si reclické il est ajouté à la séection courante
 * historique au choix (navigation, objets stack, favoris). chaque noeud pouvant être étendu comme la recherche
 * stack d'action : pour préparer les modifications du graph (réellement effectué sur action apply), les actions s'empilent de bas en haut, en cas d'erreur un message est affiché expliquant le pb (relation déjà existante, opération manquante, autres erreurs ...). Peut être réordonné par drag-n-drop
-* selection courante: affiche les détails plus les noeuds arrivants et partant dans deux colonnes (chaque noeud pouvant être étendu comme la recherche)
+* selection courante: affiche les détails plus les noeuds arrivants et partant dans deux colonnes (chaque noeud pouvant être étendu comme la recherche). Permet de le rajouter à la stack
 * documentation
 
 Des raccourcis vers les fonction utiles sont présent sur les différents panneaux (voir sketchs excalidraw)
