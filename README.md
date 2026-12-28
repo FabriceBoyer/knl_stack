@@ -71,7 +71,7 @@ Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres lien
 
 ### Les modèles
 
-« Partir d'un modèle » prépare une pile et ouvre un formulaire avec les champs à compléter. Un champ facultatif laissé vide est ignoré. Modèles fournis : rendez-vous simple ou détaillé, note de journal, argent qu'on me doit, emprunt, idée, activité faite, tâche, personne rencontrée, dépense, chose à voir ou lire, lieu à retenir.
+« Partir d'un modèle » ajoute des éléments à la pile et ouvre un formulaire avec les champs à compléter. Rien n'est écrit dans le graphe : tu relis la pile, puis tu l'appliques toi-même. Un champ facultatif laissé vide est ignoré. Modèles fournis : rendez-vous simple ou détaillé, note de journal, argent qu'on me doit, emprunt, idée, activité faite, tâche, personne rencontrée, dépense, chose à voir ou lire, lieu à retenir.
 
 **Enregistrer la pile comme modèle** garde ta pile sous un nom, dans le graphe. Coche les éléments à redemander à chaque fois ; les autres restent fixes. Réutiliser un nom remplace le modèle ; la corbeille le supprime.
 

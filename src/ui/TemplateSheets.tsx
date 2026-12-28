@@ -6,7 +6,7 @@ import type { NodeText, Slot, StackItem } from '../core/stack'
 import { BUILT_IN, repeatSlot, slotFor, slotOf, toTemplateItems, VOCABULARY, type Template } from '../core/templates'
 import { runAction, templateActions } from '../state/actions'
 import {
-  addValue, applyStack, closeSheet, currentLabel, deleteTemplate, fill, herePlace, pushSpecial, saveTemplate, settledNode, show, useStore,
+  addValue, closeSheet, currentLabel, deleteTemplate, fill, herePlace, pushSpecial, saveTemplate, settledNode, show, useStore,
 } from '../state/store'
 import { Label, Mark } from './Entity'
 import { useLang, useT, useTexts } from './hooks'
@@ -228,7 +228,7 @@ const isLastOfFamily = (items: StackItem[], key: string) =>
 
 export function SlotsSheet() {
   const t = useT()
-  const { items, check, checkError, busy, slotFocus } = useStore()
+  const { items, slotFocus } = useStore()
   const fields = new Map<string, { slot: Slot; value: Filled }>()
   for (const i of items) {
     const slot = slotOf(i)
@@ -236,12 +236,6 @@ export function SlotsSheet() {
   }
   // The field to type in first; decided once, so that filling a field does not move the focus.
   const [first] = useState(() => slotFocus ?? [...fields].find(([, f]) => !f.value && f.slot.type === 'new')?.[0])
-  // Once applied, the stack is empty and there is nothing left to show.
-  const empty = items.length === 0
-  useEffect(() => {
-    if (empty) closeSheet()
-  }, [empty])
-  const missing = check?.error?.slot
   return (
     <Sheet title={t('slots.title')} className="slots">
       <div className="sheet-scroll fields">
@@ -249,10 +243,9 @@ export function SlotsSheet() {
         {!fields.size && <p className="muted">{t('slots.none')}</p>}
       </div>
       <SlotStatus />
-      <div className="foot-row sheet-foot">
-        <button className="button" onClick={() => show('stack')}>{t('slots.seeStack')}</button>
-        <button className="button" data-primary disabled={!check || !!missing || !!check.error || !!checkError || busy !== null} onClick={() => void applyStack()}>{t('short.apply')}</button>
-      </div>
+      {/* Only the stack panel writes to the graph: the form never applies anything. */}
+      <p className="muted slots-note">{t('slots.notApplied')}</p>
+      <button className="button" data-primary onClick={() => show('stack')}>{t('slots.done')}</button>
     </Sheet>
   )
 }
