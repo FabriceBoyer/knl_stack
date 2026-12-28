@@ -150,7 +150,6 @@ kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--line); border
 .columns .row-label { font-size: 0.93rem; }
 .columns .fact { grid-template-columns: 1fr; gap: 0; }
 .columns .row-actions .icon-button { width: 40px; }
-.columns .row[data-mine]:not([data-open]) { border-color: color-mix(in srgb, var(--link) 55%, transparent); }
 
 /* ---------- Stack ---------- */
 .stack-scroll { display: flex; flex-direction: column; }
@@ -266,3 +265,10 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 @media (hover: hover) { .template-list li > button:first-child:hover, .results button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); } }
 .template-form { margin: 0 -16px; padding: 0 16px 4px; }
 .details p, .selection-head p { white-space: pre-line; }
+
+/* My links stand out in their own tinted block, always above those of Wikidata. */
+.links > h3 { display: flex; align-items: center; gap: 8px; }
+.links > h3 svg { width: 18px; height: 18px; color: var(--muted); }
+.links[data-mine] { padding: 12px 10px; margin: 0 -10px; border-radius: 18px; border: 1.5px solid var(--link); background: color-mix(in srgb, var(--link) 11%, var(--bg)); }
+.links[data-mine] > h3 svg, .links[data-mine] > h3 { color: var(--link); }
+.columns .notice { display: grid; gap: 8px; padding: 10px; }

@@ -1,6 +1,7 @@
 import oxigraph from 'oxigraph'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Entity, Summary } from '../src/core/model'
+import { WikidataCache } from '../src/core/cache'
 import { buildChanges, checkStack } from '../src/core/plan'
 import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
@@ -8,7 +9,7 @@ import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../s
 import { expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
 import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
-import { formatTime, parseEntity, politeFetch, type WikidataSource } from '../src/core/wikidata'
+import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
 
 /** A real Oxigraph, in memory: the same engine as the server. */
 class MemoryClient implements SparqlClient {
@@ -316,5 +317,34 @@ describe('templates and special nodes', () => {
     await repo.forgetHistory('Q1', ['lastVisited'])
     const state = await repo.appState()
     expect([state.visited.size, state.stacked.size]).toEqual([0, 1])
+  })
+})
+
+describe('incoming Wikidata links', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const wd = (id: string) => `<http://www.wikidata.org/entity/${id}>`
+  /** A tiny Wikidata: Q2 has a name, Q3 has none, and a statement node must be ignored. */
+  const load = async () => {
+    await client.update(`PREFIX wikibase: <http://wikiba.se/ontology#> PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> PREFIX schema: <http://schema.org/>
+      INSERT DATA { ${wd('P108')} wikibase:directClaim <http://www.wikidata.org/prop/direct/P108> .
+      ${wd('Q2')} <http://www.wikidata.org/prop/direct/P108> ${wd('Q1')} ; rdfs:label "Deux"@fr, "Two"@en, "Zwei"@de ; schema:description "un nombre"@fr .
+      ${wd('Q3')} <http://www.wikidata.org/prop/direct/P108> ${wd('Q1')} .
+      <http://www.wikidata.org/entity/statement/x> <http://www.wikidata.org/prop/statement/P108> ${wd('Q1')} }`)
+    return client.select(linkersQuery('Q1', 50))
+  }
+  it('reads links and names in one query', async () => {
+    const { rows, summaries } = parseLinkers('Q1', await load())
+    expect(rows.map((r) => r.s).sort()).toEqual(['Q2', 'Q3'])
+    expect(summaries).toEqual([{ id: 'Q2', labels: { fr: 'Deux', en: 'Two' }, descriptions: { fr: 'un nombre' } }])
+  })
+  it('still answers while the API is paused', async () => {
+    const bindings = await load()
+    vi.stubGlobal('fetch', async (url: string) => url.startsWith('https://api')
+      ? new Response('', { status: 429, headers: { 'Retry-After': '60' } }) : Response.json({ results: { bindings } }))
+    const source = new CachedWikidata(() => ({ api: 'https://api', sparql: 'https://sparql' }), new WikidataCache())
+    void source.entity('Q1').catch(() => {})
+    await new Promise((r) => setTimeout(r, 20))
+    expect(await source.linkers('Q1', 50)).toHaveLength(2)
+    expect((await source.summaries(['Q2']))[0].labels.fr).toBe('Deux')
   })
 })

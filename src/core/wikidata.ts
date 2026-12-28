@@ -133,13 +133,45 @@ export function politeFetch(onPause: (seconds: number) => void = () => {}, max =
   }
 }
 
+/** Links pointing to an entity, each repeated for every known name and description of its source. */
+export const linkersQuery = (id: EntityId, limit: number) => `PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+SELECT ?s ?p ?kind ?text WHERE {
+  { SELECT ?s ?p WHERE { ?s ?direct wd:${id} . ?p wikibase:directClaim ?direct . } LIMIT ${limit} }
+  OPTIONAL {
+    VALUES ?kind { rdfs:label schema:description }
+    ?s ?kind ?text .
+    FILTER(LANG(?text) IN ("fr", "en", "mul"))
+  }
+}`
+
+export function parseLinkers(id: EntityId, bindings: Row[]): { rows: Triple[]; summaries: Summary[] } {
+  const rows = new Map<string, Triple>()
+  const summaries = new Map<EntityId, Summary>()
+  for (const r of bindings) {
+    const s = r.s && idOf(r.s.value)
+    const p = r.p && idOf(r.p.value)
+    if (!s || !p || !isWikidata(s) || !isWikidata(p)) continue
+    rows.set(`${s} ${p}`, { s, p, o: id })
+    if (!r.kind || !r.text) continue
+    const summary = summaries.get(s) ?? { id: s, labels: {}, descriptions: {} }
+    summary[r.kind.value.endsWith('label') ? 'labels' : 'descriptions'][r.text['xml:lang'] ?? 'mul'] = r.text.value
+    summaries.set(s, summary)
+  }
+  return { rows: [...rows.values()], summaries: [...summaries.values()] }
+}
+
 export interface WikidataConfig {
   api: string
   sparql: string
 }
 
 export class CachedWikidata implements WikidataSource {
-  private fetchJson: ReturnType<typeof politeFetch>
+  /** Separate queues: a pause asked by the API must not hold back SPARQL, nor the reverse. */
+  private fetchApi: ReturnType<typeof politeFetch>
+  private fetchSparql: ReturnType<typeof politeFetch>
   private inFlight = new Map<string, Promise<unknown>>()
 
   constructor(
@@ -147,7 +179,8 @@ export class CachedWikidata implements WikidataSource {
     readonly cache: WikidataCache,
     onPause?: (seconds: number) => void,
   ) {
-    this.fetchJson = politeFetch(onPause)
+    this.fetchApi = politeFetch(onPause)
+    this.fetchSparql = politeFetch(onPause)
   }
 
   /** Two panels asking for the same thing share one request. */
@@ -161,7 +194,7 @@ export class CachedWikidata implements WikidataSource {
 
   private api(params: Record<string, string>) {
     const query = new URLSearchParams({ ...params, format: 'json', origin: '*' })
-    return this.fetchJson(`${this.config().api}?${query}`)
+    return this.fetchApi(`${this.config().api}?${query}`)
   }
 
   private async rawEntities(ids: EntityId[], props: string): Promise<RawEntity[]> {
@@ -235,17 +268,14 @@ export class CachedWikidata implements WikidataSource {
     return this.once(`linkers/${key}`, async () => {
       const cached = await this.cache.get('linkers', key)
       if (cached) return cached
-      const query = `PREFIX wd: <http://www.wikidata.org/entity/>
-PREFIX wikibase: <http://wikiba.se/ontology#>
-SELECT ?s ?p WHERE { ?s ?direct wd:${id} . ?p wikibase:directClaim ?direct . } LIMIT ${limit}`
-      const res = (await this.fetchJson(`${this.config().sparql}?${new URLSearchParams({ query })}`, {
+      const res = (await this.fetchSparql(`${this.config().sparql}?${new URLSearchParams({ query: linkersQuery(id, limit) })}`, {
         headers: { Accept: 'application/sparql-results+json' },
       })) as { results: { bindings: Row[] } }
-      const rows = res.results.bindings.flatMap((r) => {
-        const s = idOf(r.s!.value)
-        const p = idOf(r.p!.value)
-        return s && p && isWikidata(s) && isWikidata(p) ? [{ s, p, o: id }] : []
-      })
+      const { rows, summaries } = parseLinkers(id, res.results.bindings)
+      // The names came along: keep them, so that showing the links needs no other request.
+      await Promise.all(summaries.map(async (s) => {
+        if (!(await this.cache.get('summaries', s.id))) await this.cache.put('summaries', s.id, s)
+      }))
       await this.cache.put('linkers', key, rows)
       return rows
     })

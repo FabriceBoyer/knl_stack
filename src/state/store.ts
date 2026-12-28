@@ -167,7 +167,12 @@ export function rememberDrafts(items: StackItem[]) {
 }
 
 export async function loadEntity(id: EntityId): Promise<Entity | undefined> {
-  if (!isPersonal(id)) return wikidata.entity(id)
+  if (!isPersonal(id)) {
+    const entity = await wikidata.entity(id)
+    // The details bring the name along, even when the separate request for names failed.
+    if (entity && !get().summaries[id]) rememberSummaries([{ id, labels: entity.labels, descriptions: entity.descriptions }])
+    return entity
+  }
   const summary = get().summaries[id] ?? (await repo.summaries([id]))[0]
   return summary && { ...summary, aliases: {}, claims: [] }
 }

@@ -1,5 +1,5 @@
-import { ChevronLeft, ChevronRight, ListPlus, PencilLine, Search } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronLeft, ChevronRight, Globe, ListPlus, PencilLine, Search, UserRound } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, tripleKey, type EntityId, type LinkRow } from '../core/model'
 import { action, isEnabled } from '../state/actions'
 import { currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, stepSelection, useStore, wikidata } from '../state/store'
@@ -36,25 +36,24 @@ function Selection({ id }: { id: EntityId }) {
 
   const entity = useLoad(`${id}/${revision}/${settings.api}`, () => loadEntity(id))
   const mine = useLoad(`${id}/${revision}/${settings.server}`, () => repository().statementsAbout(id))
-  const remote = useLoad(`${id}/${revision}/${linkerLimit}/${settings.sparql}`, async () =>
+  const [attempt, setAttempt] = useState(0)
+  const remote = useLoad(`${id}/${revision}/${attempt}/${linkerLimit}/${settings.sparql}`, async () =>
     isPersonal(id) ? [] : wikidata.linkers(id, linkerLimit),
   )
 
   const personal = mine.data ?? []
   const mineKeys = new Set(personal.map(tripleKey))
   const unique = (rows: LinkRow[]) => [...new Map(rows.map((r) => [tripleKey(r), r])).values()]
-  const outgoing: LinkRow[] = unique([
-    ...personal.filter((s) => s.s === id).map((s) => ({ ...s, statement: s })),
-    ...(entity.data?.claims ?? [])
+  const myOutgoing: LinkRow[] = personal.filter((s) => s.s === id).map((s) => ({ ...s, statement: s }))
+  // A personal property lists the links that use it, on the incoming side.
+  const myIncoming: LinkRow[] = personal.filter((s) => s.o === id || (s.p === id && s.s !== id)).map((s) => ({ ...s, statement: s }))
+  const outgoing: LinkRow[] = unique(
+    (entity.data?.claims ?? [])
       .flatMap((c) => (c.target ? [{ s: id, p: c.property, o: c.target }] : []))
       .filter((l) => !mineKeys.has(tripleKey(l)))
       .sort((a, b) => rank(a.p) - rank(b.p)),
-  ])
-  // A personal property lists the links that use it, on the incoming side.
-  const incoming: LinkRow[] = unique([
-    ...personal.filter((s) => s.o === id || (s.p === id && s.s !== id)).map((s) => ({ ...s, statement: s })),
-    ...(remote.data ?? []).filter((l) => !mineKeys.has(tripleKey(l))),
-  ])
+  )
+  const incoming: LinkRow[] = unique((remote.data ?? []).filter((l) => !mineKeys.has(tripleKey(l))))
   const facts = readableFacts(entity.data?.claims ?? [])
   const aliases = entity.data?.aliases[lang] ?? []
   const edit = action('editNode')
@@ -83,23 +82,29 @@ function Selection({ id }: { id: EntityId }) {
             <dl>{facts.map((c, i) => <ClaimValue key={i} claim={c} />)}</dl>
           </details>
         )}
-        <div className="columns">
-          <section>
-            <h4>{t('selection.linkers')}</h4>
-            <EntityList rows={incoming.map((l) => ({ key: tripleKey(l), id: l.s, link: l }))} label={t('selection.linkers')} />
-            {remote.loading && <p className="muted" role="status">{t('entity.loading')}</p>}
-            {remote.error && <p className="muted">{t('selection.linksFailed')}</p>}
-            {!remote.loading && !remote.error && !incoming.length && <p className="muted">{t('selection.none')}</p>}
-            {remote.data?.length === 50 && linkerLimit === 50 && (
-              <button className="button" data-nav onClick={() => setLinkerLimit(500)}>{t('selection.more')}</button>
-            )}
+        {mine.error && <p className="notice" data-tone="error">{t('selection.mineFailed', mine.error)}</p>}
+        {(personal.length > 0 || isPersonal(id)) && (
+          <section className="links" data-mine aria-label={t('selection.mine')}>
+            <h3><UserRound aria-hidden />{t('selection.mine')}</h3>
+            <div className="columns">
+              <LinkColumn title={t('selection.linkers')} rows={myIncoming} side="s" loading={mine.loading} />
+              <LinkColumn title={t('selection.links')} rows={myOutgoing} side="o" loading={mine.loading} />
+            </div>
           </section>
-          <section>
-            <h4>{t('selection.links')}</h4>
-            <EntityList rows={outgoing.map((l) => ({ key: tripleKey(l), id: l.o, link: l }))} label={t('selection.links')} />
-            {!entity.loading && !outgoing.length && <p className="muted">{t('selection.none')}</p>}
+        )}
+        {!isPersonal(id) && (
+          <section className="links" aria-label="Wikidata">
+            <h3><Globe aria-hidden />Wikidata</h3>
+            <div className="columns">
+              <LinkColumn title={t('selection.linkers')} rows={incoming} side="s" loading={remote.loading} error={remote.error} onRetry={() => setAttempt(attempt + 1)}>
+                {remote.data?.length === 50 && linkerLimit === 50 && (
+                  <button className="button" data-nav onClick={() => setLinkerLimit(500)}>{t('selection.more')}</button>
+                )}
+              </LinkColumn>
+              <LinkColumn title={t('selection.links')} rows={outgoing} side="o" loading={entity.loading} />
+            </div>
           </section>
-        </div>
+        )}
       </div>
       <div className="panel-foot foot-row">
         <button className="button" data-tone="stack" onClick={() => pushEntity(id)}><ListPlus />{t('entity.push')}</button>
@@ -109,5 +114,33 @@ function Selection({ id }: { id: EntityId }) {
         <FavoriteButton id={id} />
       </div>
     </>
+  )
+}
+
+function LinkColumn({ title, rows, side, loading, error, onRetry, children }: {
+  title: string
+  rows: LinkRow[]
+  /** End of the link to display: its subject or its object. */
+  side: 's' | 'o'
+  loading: boolean
+  error?: string
+  onRetry?: () => void
+  children?: ReactNode
+}) {
+  const t = useT()
+  return (
+    <section>
+      <h4>{title}</h4>
+      <EntityList rows={rows.map((l) => ({ key: tripleKey(l), id: l[side], link: l }))} label={title} />
+      {loading && <p className="muted" role="status">{t('entity.loading')}</p>}
+      {error && (
+        <div className="notice" data-tone="error">
+          {t('selection.linksFailed', error)}
+          <button className="button" onClick={onRetry}>{t('status.retry')}</button>
+        </div>
+      )}
+      {!loading && !error && !rows.length && <p className="muted">{t('selection.none')}</p>}
+      {children}
+    </section>
   )
 }

@@ -84,7 +84,7 @@ Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres lien
 | Panneau | Contenu |
 | --- | --- |
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
-| Sélection | Détails du nœud, liens entrants et sortants ; tes liens apparaissent en premier |
+| Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite |
 | Pile | Les modifications en préparation |
 | Historique | Favoris, navigation, objets empilés ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
@@ -141,7 +141,7 @@ Les libellés des entités Wikidata utilisées sont copiés, pour que le graphe 
 
 ### Wikidata et QLever
 
-La recherche et les détails passent par l'API Wikidata, les liens entrants par SPARQL. Chaque réponse est mise en cache ; seules deux requêtes partent à la fois, et toutes attendent si Wikidata demande une pause. « Relire la sélection sur Wikidata » rafraîchit une entité.
+La recherche et les détails passent par l'API Wikidata, les liens entrants par SPARQL. Chaque réponse est mise en cache ; deux requêtes au plus partent à la fois vers chaque service, et ce service est laissé au repos s'il demande une pause. Les liens entrants arrivent par 50, puis 500 avec « Voir plus ». « Relire la sélection sur Wikidata » rafraîchit une entité.
 
 Un serveur QLever local peut déjà remplacer le point d'accès SPARQL dans les réglages. Pour lui confier aussi la recherche et les détails, il faudra écrire une autre implémentation de l'interface `WikidataSource` (`src/core/wikidata.ts`).
 
