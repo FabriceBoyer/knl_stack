@@ -8,6 +8,8 @@ export interface AppState {
   visited: Dated
   stacked: Dated
   docs: Record<string, string>
+  /** Saved templates, as JSON, by id. */
+  templates: Record<string, string>
 }
 
 export function serializeTerm(t: Term): string {
@@ -18,6 +20,11 @@ export function serializeTerm(t: Term): string {
   if (t.type === 'bnode') throw new Error('Blank nodes are not used by this application')
   if (t['xml:lang']) return literal(t.value, t['xml:lang'])
   return literal(t.value, t.datatype ? `<${t.datatype}>` : undefined)
+}
+
+function templateIri(id: string) {
+  if (!/^[a-z0-9]+$/.test(id)) throw new Error(`Invalid template id: ${id}`)
+  return `<urn:knl:template:${id}>`
 }
 
 const VARIANTS: Record<string, string> = {
@@ -137,7 +144,7 @@ export class Repository {
     const x = iri(id)
     const [links, own, cited, app] = await Promise.all([
       this.statementsAbout(id).then((l) => this.statementQuads(l)),
-      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated } ?s ?p ?o }`),
+      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated rdf:value knl:unit } ?s ?p ?o }`),
       this.select(`SELECT DISTINCT ?s ?p ?o WHERE {
         ?ref a wikibase:Reference ; pr:P248 ${x} .
         { ?ref ?p ?o BIND(?ref AS ?s) } UNION { ?s ?p ?ref BIND(?ref AS ?o) }
@@ -151,7 +158,7 @@ export class Repository {
 
   async appState(): Promise<AppState> {
     const rows = await this.select(`SELECT ?s ?p ?o WHERE { GRAPH ${APP_GRAPH} { ?s ?p ?o } }`)
-    const state: AppState = { favorites: new Map(), visited: new Map(), stacked: new Map(), docs: {} }
+    const state: AppState = { favorites: new Map(), visited: new Map(), stacked: new Map(), docs: {}, templates: {} }
     const byPredicate: Record<string, Dated> = {
       favoritedAt: state.favorites, lastVisited: state.visited, lastStacked: state.stacked,
     }
@@ -159,7 +166,9 @@ export class Repository {
       const name = r.p!.value.split(':').pop()!
       const id = idOf(r.s!.value)
       if (id && byPredicate[name]) byPredicate[name].set(id, r.o!.value)
-      else if (name === 'json') state.docs[r.s!.value.split(':').pop()!] = r.o!.value
+      else if (name === 'json' && r.s!.value.startsWith('urn:knl:template:')) {
+        state.templates[r.s!.value.slice('urn:knl:template:'.length)] = r.o!.value
+      } else if (name === 'json') state.docs[r.s!.value.split(':').pop()!] = r.o!.value
     }
     return state
   }
@@ -176,16 +185,24 @@ export class Repository {
     await this.client.update(`${PREFIXES} DELETE WHERE { GRAPH ${APP_GRAPH} { ?s knl:${history} ?at } }`)
   }
 
-  async forgetHistory(id: EntityId): Promise<void> {
+  async forgetHistory(id: EntityId, which: ('lastVisited' | 'lastStacked')[] = ['lastVisited', 'lastStacked']): Promise<void> {
     await this.client.update(`${PREFIXES} DELETE { GRAPH ${APP_GRAPH} { ?s ?p ?at } } WHERE {
-      VALUES ?s { ${iri(id)} } VALUES ?p { knl:lastVisited knl:lastStacked } GRAPH ${APP_GRAPH} { ?s ?p ?at } }`)
+      VALUES ?s { ${iri(id)} } VALUES ?p { ${which.map((w) => `knl:${w}`).join(' ')} } GRAPH ${APP_GRAPH} { ?s ?p ?at } }`)
   }
 
-  async saveDoc(name: 'stack' | 'actions', json: string): Promise<void> {
-    const s = `<urn:knl:state:${name}>`
+  saveDoc(name: 'stack' | 'actions', json: string): Promise<void> {
+    return this.writeJson(`<urn:knl:state:${name}>`, json)
+  }
+  saveTemplate(id: string, json: string): Promise<void> {
+    return this.writeJson(templateIri(id), json)
+  }
+  async deleteTemplate(id: string): Promise<void> {
+    await this.client.update(`${PREFIXES} DELETE WHERE { GRAPH ${APP_GRAPH} { ${templateIri(id)} knl:json ?json } }`)
+  }
+
+  private async writeJson(s: string, json: string): Promise<void> {
     await this.client.update(`${PREFIXES}
       DELETE { GRAPH ${APP_GRAPH} { ${s} knl:json ?old } } INSERT { GRAPH ${APP_GRAPH} { ${s} knl:json ${literal(json)} } }
       WHERE { OPTIONAL { GRAPH ${APP_GRAPH} { ${s} knl:json ?old } } }`)
   }
 }
-

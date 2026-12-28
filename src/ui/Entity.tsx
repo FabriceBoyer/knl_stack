@@ -1,4 +1,4 @@
-import { ChevronUp, ExternalLink, Link2, ListPlus, Star, Target } from 'lucide-react'
+import { ChevronUp, ExternalLink, Link2, ListPlus, Star, Target, X } from 'lucide-react'
 import { useState } from 'react'
 import { isPersonal, isProperty, type Claim, type EntityId, type LinkRow } from '../core/model'
 import { isDraft, loadEntity, pushEntity, pushStatement, select, toggleFavorite, useStore } from '../state/store'
@@ -81,14 +81,17 @@ interface RowProps {
   onToggle: (open: boolean) => void
   /** Set when the row stands for a link rather than for the node alone. */
   link?: LinkRow
+  /** Adds a button that takes the row out of its list. */
+  onRemove?: (id: EntityId) => void
 }
 
 /** First press unfolds the details, second press selects. */
-export function EntityRow({ id, open, onToggle, link }: RowProps) {
+export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
   const t = useT()
   const { label, description } = useTexts(id)
   return (
     <li className="row" data-open={open || undefined} data-mine={link?.statement ? true : undefined}>
+      <div className="row-line">
       <button className="row-main" data-nav aria-expanded={open} onClick={() => (open ? select(id) : onToggle(true))}>
         <Mark id={id} />
         <span className="row-text">
@@ -99,6 +102,10 @@ export function EntityRow({ id, open, onToggle, link }: RowProps) {
           {open && <span className="row-id">{isDraft(id) ? t('entity.draft') : isPersonal(id) ? t('entity.personal') : id}{isProperty(id) && ` · ${t('entity.property')}`}</span>}
         </span>
       </button>
+      {onRemove && (
+        <button className="icon-button" aria-label={t('history.remove', label)} title={t('history.remove', label)} onClick={() => onRemove(id)}><X /></button>
+      )}
+      </div>
       {open && (
         <div className="row-body">
           <EntityDetails id={id} />
@@ -120,7 +127,7 @@ export function EntityRow({ id, open, onToggle, link }: RowProps) {
 
 const PAGE = 30
 /** A list where one entity at most is unfolded. */
-export function EntityList({ rows, label }: { rows: { key: string; id: EntityId; link?: LinkRow }[]; label: string }) {
+export function EntityList({ rows, label, onRemove }: { rows: { key: string; id: EntityId; link?: LinkRow }[]; label: string; onRemove?: (id: EntityId) => void }) {
   const t = useT()
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(PAGE)
@@ -128,7 +135,7 @@ export function EntityList({ rows, label }: { rows: { key: string; id: EntityId;
     <>
       <ul className="rows" aria-label={label}>
         {rows.slice(0, limit).map((r) => (
-          <EntityRow key={r.key} id={r.id} link={r.link} open={open === r.key} onToggle={(o) => setOpen(o ? r.key : null)} />
+          <EntityRow key={r.key} id={r.id} link={r.link} onRemove={onRemove} open={open === r.key} onToggle={(o) => setOpen(o ? r.key : null)} />
         ))}
       </ul>
       {rows.length > limit && (

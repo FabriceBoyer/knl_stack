@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { WikidataCache } from '../core/cache'
 import {
-  isEntityId, isPersonal, labelOf, newEntityId, newItemId,
+  fold, isEntityId, isPersonal, labelOf, newEntityId, newItemId,
   type Entity, type EntityId, type Statement, type Summary,
 } from '../core/model'
 import { buildChanges, checkStack, type Check } from '../core/plan'
@@ -9,6 +9,8 @@ import { invert, toUpdate, type ChangeSet, type Quad } from '../core/rdf'
 import { Repository, type Dated } from '../core/repository'
 import { httpClient, normalizeServerUrl } from '../core/sparql'
 import type { NodeText, OpName, StackItem } from '../core/stack'
+import { dateNode, dateTimeNode, me, placeNode, toDateInput, toDateTimeInput, type SpecialNode } from '../core/special'
+import { fillSlot, instantiate, repeatSlot, VOCABULARY, type Template } from '../core/templates'
 import { CachedWikidata } from '../core/wikidata'
 import { translator } from '../i18n'
 import { applyAppearance, loadSettings, resolveLang, storeSettings, type Settings } from './settings'
@@ -16,13 +18,15 @@ import { applyAppearance, loadSettings, resolveLang, storeSettings, type Setting
 export const PANELS = ['search', 'selection', 'stack', 'history', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack'
-export type SheetId = 'palette' | 'create' | 'edit'
+export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate'
 
 /** One undoable step. `changes` is set when the stack was applied to the graph. */
 interface Edit {
   before: StackItem[]
   after: StackItem[]
   changes?: ChangeSet
+  /** Successive edits with the same tag, such as typing a name, count as one. */
+  tag?: string
 }
 interface Toast {
   text: string
@@ -42,12 +46,15 @@ interface State {
   visited: Dated
   stacked: Dated
   recentActions: string[]
+  templates: Template[]
 
   panel: PanelId
   /** Increases on each explicit request to show a panel, as opposed to a swipe. */
   panelRequest: number
   historyTab: HistoryTab
   sheet: SheetId | null
+  /** Slot to focus when the completion sheet opens. */
+  slotFocus: string | null
   toast: Toast | null
   searchText: string
   /** Increases when the search field must take the focus. */
@@ -76,10 +83,12 @@ export const useStore = create<State>()(() => ({
   visited: new Map(),
   stacked: new Map(),
   recentActions: [],
+  templates: [],
   panel: 'search',
   panelRequest: 0,
   historyTab: 'favorites',
   sheet: null,
+  slotFocus: null,
   toast: null,
   searchText: '',
   searchFocus: 0,
@@ -107,6 +116,7 @@ export const messageOf = (e: unknown) => (e instanceof Error ? e.message : Strin
 export const currentSelection = (s: State = get()): EntityId | undefined => s.trail[s.position]
 export const currentLabel = (id: EntityId) => labelOf(get().summaries[id], id, lang())
 
+export const closeSheet = () => set({ sheet: null })
 export const notify = (text: string, undo = false) => set({ toast: { text, undo, key: Date.now() } })
 export const newestFirst = (dated: Dated): EntityId[] =>
   [...dated].sort((a, b) => Date.parse(b[1]) - Date.parse(a[1])).map(([id]) => id)
@@ -145,11 +155,11 @@ async function flushSummaries() {
   ])
 }
 export function rememberDrafts(items: StackItem[]) {
-  const drafts = items.flatMap((i) =>
-    i.kind === 'entity' && i.draft
-      ? [{ id: i.entity, labels: { [i.draft.lang]: i.draft.label }, descriptions: i.draft.description ? { [i.draft.lang]: i.draft.description } : {} }]
-      : [],
-  )
+  const drafts = items.flatMap((i) => {
+    if (i.kind !== 'entity' || !i.draft) return []
+    const { label, description, lang, labels, descriptions } = i.draft
+    return [{ id: i.entity, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
+  })
   if (drafts.length) {
     drafts.forEach((d) => requested.add(d.id))
     rememberSummaries(drafts)
@@ -180,6 +190,17 @@ function parseItems(json: string | undefined): StackItem[] {
   }
 }
 
+function parseTemplates(saved: Record<string, string>): Template[] {
+  return Object.entries(saved).flatMap(([id, json]) => {
+    try {
+      const { name, items } = JSON.parse(json)
+      return name && typeof name === 'object' && Array.isArray(items) ? [{ id, name, items }] : []
+    } catch {
+      return []
+    }
+  })
+}
+
 /** Reads favorites, histories and the stack. Local unsaved edits always win over the remote stack. */
 export async function sync(): Promise<void> {
   const used = repo
@@ -197,7 +218,7 @@ export async function sync(): Promise<void> {
         if (Array.isArray(list) && !recentActions.length) recentActions = list
       } catch { /* unreadable: start afresh */ }
     }
-    set({ status: 'online', statusError: '', favorites: state.favorites, visited: state.visited, stacked: state.stacked, recentActions })
+    set({ status: 'online', statusError: '', favorites: state.favorites, visited: state.visited, stacked: state.stacked, recentActions, templates: parseTemplates(state.templates) })
     if (!loaded) {
       // Previous/next go on from the shared history, whatever the device.
       const { trail } = get()
@@ -256,7 +277,7 @@ export function updateSettings(patch: Partial<Settings>) {
     requested.clear()
     set({
       status: 'connecting', items: [], past: [], future: [], removed: [], check: null, summaries: {},
-      favorites: new Map(), visited: new Map(), stacked: new Map(), trail: [], position: -1, revision: get().revision + 1,
+      favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, revision: get().revision + 1,
     })
     void sync()
   }
@@ -336,7 +357,9 @@ function draftOf(id: EntityId): NodeText | undefined {
 }
 
 let checkRun = 0
+let checkTimer: ReturnType<typeof setTimeout> | undefined
 async function runCheck() {
+  clearTimeout(checkTimer)
   const run = ++checkRun
   const { items } = get()
   if (!items.length) return set({ check: null, checkError: '', busy: null })
@@ -350,18 +373,25 @@ async function runCheck() {
 }
 
 /** Sets the stack without touching undo, saves it and checks it again. */
-function setItems(items: StackItem[], extra: Partial<State> = {}) {
+function setItems(items: StackItem[], extra: Partial<State> = {}, typing = false) {
   set({ items, check: null, ...extra })
   scheduleSave()
-  void runCheck()
+  if (!typing) return void runCheck()
+  checkRun++
+  clearTimeout(checkTimer)
+  set({ busy: 'checking' })
+  checkTimer = setTimeout(() => void runCheck(), 350)
 }
 /** While a stack is being written, editing it would desynchronise the graph and the undo list. */
 const locked = () => get().busy === 'applying'
 
-export function replaceItems(after: StackItem[], extra: Partial<State> = {}) {
+export function replaceItems(after: StackItem[], extra: Partial<State> = {}, tag?: string) {
   if (locked()) return
-  const { items: before, past } = get()
-  setItems(after, { past: [...past, { before, after }].slice(-100), future: [], ...extra })
+  const { items, past } = get()
+  const last = past.at(-1)
+  const merge = tag !== undefined && last?.tag === tag
+  const edit: Edit = { before: merge ? last.before : items, after, tag }
+  setItems(after, { past: [...(merge ? past.slice(0, -1) : past), edit].slice(-100), future: [], ...extra }, tag !== undefined)
 }
 
 export function pushItems(...added: StackItem[]) {
@@ -391,6 +421,119 @@ export function pushNew(kind: 'node' | 'property', draft: NodeText) {
 export function pushEdit(entity: EntityId, text: NodeText) {
   pushItems({ id: newItemId(), kind: 'entity', entity }, { id: newItemId(), kind: 'op', op: 'editNode', text })
 }
+/* ---------- Special nodes, templates and slots ---------- */
+/** Special nodes that exist already are used as they are, with the name the user may have given them. */
+async function settle(items: StackItem[]): Promise<StackItem[]> {
+  const ids = items.flatMap((i) => (i.kind === 'entity' && i.draft ? [i.entity] : []))
+  // Offline, keep the drafts: they are checked again when the stack is applied.
+  const known = new Set((await repo.summaries(ids).catch(() => [] as Summary[])).map((s) => s.id))
+  return items.map((i) => (i.kind === 'entity' && known.has(i.entity) ? { ...i, draft: undefined } : i))
+}
+export async function settledNode(node: SpecialNode): Promise<{ entity: EntityId; draft?: NodeText }> {
+  const [item] = await settle([{ id: '', kind: 'entity', entity: node.id, draft: node.text }])
+  const { entity, draft } = item as StackItem & { kind: 'entity' }
+  return { entity, draft }
+}
+export async function pushSpecial(node: SpecialNode | undefined) {
+  if (!node) return
+  const item: StackItem = { id: newItemId(), kind: 'entity', ...(await settledNode(node)) }
+  rememberDrafts([item])
+  pushItems(item)
+  notify(t('stack.pushed', currentLabel(node.id)), true)
+}
+export const pushMe = () => pushSpecial(me())
+export const pushToday = () => pushSpecial(dateNode(toDateInput(new Date())))
+export const pushNow = () => pushSpecial(dateTimeNode(toDateTimeInput(new Date())))
+
+/** Asks the browser for the position; explains why when it is refused. */
+export async function herePlace(): Promise<SpecialNode | undefined> {
+  if (!navigator.geolocation || !isSecureContext) {
+    notify(t('place.insecure'))
+    return undefined
+  }
+  notify(t('place.searching'))
+  try {
+    const { coords } = await new Promise<GeolocationPosition>((resolve, reject) =>
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 }))
+    set({ toast: null })
+    return placeNode(coords.latitude, coords.longitude)
+  } catch (e) {
+    notify(t((e as GeolocationPositionError).code === 1 ? 'place.denied' : 'place.unavailable'))
+    return undefined
+  }
+}
+export const pushHere = async () => pushSpecial(await herePlace())
+
+export async function applyTemplate(template: Template) {
+  const added = await settle(instantiate(template, lang()))
+  rememberDrafts(added)
+  replaceItems([...get().items, ...added])
+  show('stack')
+  if (added.some((i) => i.kind === 'slot' || (i.kind === 'entity' && i.slot))) openSlots()
+}
+export const openSlots = (key: string | null = null) => set({ sheet: 'slots', slotFocus: key })
+
+/** Fills or empties a slot of the current stack. A `tag` groups keystrokes into one undo step. */
+export function fill(key: string, node?: { entity: EntityId; draft?: NodeText }, tag?: string) {
+  const items = fillSlot(get().items, key, node)
+  rememberDrafts(items)
+  replaceItems(items, {}, tag)
+  if (node && !node.draft) {
+    const at = new Date().toISOString()
+    set((s) => ({ stacked: new Map(s.stacked).set(node.entity, at) }))
+    repo.touch(node.entity, 'lastStacked', at).catch(offline)
+  }
+}
+export function addValue(key: string) {
+  const items = repeatSlot(get().items, key)
+  if (items) replaceItems(items)
+}
+
+export async function saveTemplate(name: string, items: StackItem[]) {
+  const { templates } = get()
+  // Same name: replace, rather than keep two that cannot be told apart.
+  const id = templates.find((x) => Object.values(x.name).some((n) => fold(n) === fold(name)))?.id ?? newItemId()
+  const template: Template = { id, name: { [lang()]: name }, items }
+  try {
+    await repo.saveTemplate(id, JSON.stringify({ name: template.name, items }))
+    set((s) => ({ templates: [...s.templates.filter((x) => x.id !== id), template] }))
+    notify(t('template.saved', name))
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+export async function deleteTemplate(id: string) {
+  try {
+    await repo.deleteTemplate(id)
+    set((s) => ({ templates: s.templates.filter((x) => x.id !== id) }))
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+export async function forgetFromHistory(id: EntityId, which: 'lastVisited' | 'lastStacked') {
+  try {
+    await repo.forgetHistory(id, [which])
+  } catch (e) {
+    return notify(t('stack.failed', messageOf(e)))
+  }
+  set((s) => {
+    if (which === 'lastStacked') {
+      const stacked = new Map(s.stacked)
+      stacked.delete(id)
+      return { stacked }
+    }
+    const visited = new Map(s.visited)
+    visited.delete(id)
+    // Previous/next must not lead back to it either; the node on screen stays.
+    const keep = s.trail.map((x, i) => x !== id || i === s.position)
+    return {
+      visited, trail: s.trail.filter((_, i) => keep[i]),
+      position: s.position - keep.slice(0, Math.max(s.position, 0)).filter((k) => !k).length,
+    }
+  })
+}
+
 export function removeItem(id: string) {
   const { items, removed } = get()
   const item = items.find((i) => i.id === id)
@@ -448,7 +591,10 @@ export async function applyStack() {
       past: [...s.past, { before: items, after: [], changes }].slice(-100),
     }))
     const at = new Date().toISOString()
-    await Promise.all(personalNodes(changes.insert).map((id) => repo.touch(id, 'lastStacked', at)))
+    // Dates, amounts and the template vocabulary would only clutter the history.
+    const values = new Set(changes.insert.flatMap((q) => (q.p === 'rdf:value' ? [q.s] : [])))
+    const own = personalNodes(changes.insert.filter((q) => !values.has(q.s))).filter((id) => !(id in VOCABULARY))
+    await Promise.all(own.map((id) => repo.touch(id, 'lastStacked', at)))
     await saveStack()
     await afterWrite(changes)
     notify(t('stack.applied'), true)

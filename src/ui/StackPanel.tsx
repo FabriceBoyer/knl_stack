@@ -2,19 +2,21 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, us
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, X } from 'lucide-react'
+import { GripVertical, LayoutTemplate, ListChecks, SquareDashed, X } from 'lucide-react'
 import { useState } from 'react'
-import { isProperty } from '../core/model'
+import { isProperty, pickText } from '../core/model'
 import { entitiesOf, type StackError, type StackItem, type Step } from '../core/stack'
 import type { Key } from '../i18n'
 import { action, isEnabled } from '../state/actions'
-import { removeItem, replaceItems, useStore } from '../state/store'
+import { openSlots, removeItem, replaceItems, useStore } from '../state/store'
 import { EntityDetails, Justifications, Mark } from './Entity'
-import { arrowNavigation, useLabels, useT, useTexts } from './hooks'
+import { arrowNavigation, useLabels, useLang, useT, useTexts } from './hooks'
 
 function ErrorText({ error }: { error: StackError }) {
   const t = useT()
   const labels = useLabels(error.about ?? [])
+  const lang = useLang()
+  if (error.slot) return <>{t('error.emptySlot', pickText(error.slot.name, lang) ?? '')}</>
   return <>{t(`error.${error.code}`, ...(error.count !== undefined ? [error.count] : labels))}</>
 }
 
@@ -25,14 +27,29 @@ function StepText({ step }: { step: Step }) {
   return <li>{t(`step.${step.type}`, ...labels, ...(step.type === 'editNode' ? [step.text.label] : []))}</li>
 }
 
+function SlotTitle({ item }: { item: StackItem & { kind: 'slot' } }) {
+  const t = useT()
+  const lang = useLang()
+  return (
+    <>
+      <SquareDashed aria-hidden />
+      <span className="row-text">
+        <span className="row-label">{pickText(item.slot.name, lang)}</span>
+        <span className="row-description">{t(item.slot.optional ? 'slot.optional' : 'slot.empty')}</span>
+      </span>
+    </>
+  )
+}
 function EntityTitle({ item }: { item: StackItem & { kind: 'entity' } }) {
   const t = useT()
+  const lang = useLang()
   const { label, description } = useTexts(item.entity)
   return (
     <>
       <Mark id={item.entity} />
       <span className="row-text">
-        {isProperty(item.entity) && <span className="row-property">{t('entity.property')}</span>}
+        {item.slot ? <span className="row-property">{pickText(item.slot.name, lang)}</span>
+          : isProperty(item.entity) && <span className="row-property">{t('entity.property')}</span>}
         <span className="row-label">{label}</span>
         <span className="row-description">{item.draft ? t('entity.draft') : description}</span>
       </span>
@@ -74,8 +91,8 @@ function StackRow({ item, invalid, open, onToggle }: { item: StackItem; invalid:
     >
       <div className="stack-line">
         <button ref={setActivatorNodeRef} className="handle" {...attributes} onKeyDown={listeners?.onKeyDown as never} aria-label={t('stack.drag')}><GripVertical /></button>
-        <button className="row-main" data-nav aria-expanded={expandable ? open : undefined} onClick={expandable ? onToggle : undefined}>
-          {item.kind === 'entity' ? <EntityTitle item={item} /> : item.kind === 'statement' ? <StatementTitle item={item} /> : <OpTitle item={item} />}
+        <button className="row-main" data-nav aria-expanded={expandable ? open : undefined} onClick={item.kind === 'slot' ? () => openSlots(item.slot.key) : expandable ? onToggle : undefined}>
+          {item.kind === 'entity' ? <EntityTitle item={item} /> : item.kind === 'statement' ? <StatementTitle item={item} /> : item.kind === 'slot' ? <SlotTitle item={item} /> : <OpTitle item={item} />}
         </button>
         <button className="icon-button" aria-label={t('stack.remove')} title={t('stack.remove')} onClick={() => removeItem(item.id)}><X /></button>
       </div>
@@ -112,6 +129,7 @@ export function StackPanel() {
     const index = (id: unknown) => items.findIndex((i) => i.id === id)
     replaceItems(arrayMove(items, index(active.id), index(over.id)))
   }
+  const slots = new Set(items.flatMap((i) => (i.kind === 'slot' ? [i.slot.key] : []))).size
   const error = check?.error
   const problem = !!error || !!checkError
 
@@ -122,6 +140,7 @@ export function StackPanel() {
           <div className="empty">
             <h3>{t('stack.empty')}</h3>
             <p className="muted">{t('stack.emptyHint')}</p>
+            <button className="button" data-tone="template" onClick={action('templates').run}><LayoutTemplate />{t('action.templates')}</button>
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
@@ -143,6 +162,9 @@ export function StackPanel() {
               : busy ? t(busy === 'applying' ? 'stack.applying' : 'stack.checking')
               : check && <><strong>{t('stack.ready')}</strong><ul>{check.steps.map((s, i) => <StepText key={i} step={s} />)}</ul></>}
           </div>
+        )}
+        {slots > 0 && (
+          <button className="button" data-tone="template" onClick={() => openSlots()}><ListChecks />{t('slots.fillCount', slots)}</button>
         )}
         <div className="tiles">
           <ActionButton id="apply" short="short.apply" primary disabled={problem || !check || busy !== null} />

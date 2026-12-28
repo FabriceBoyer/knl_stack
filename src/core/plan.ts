@@ -1,13 +1,23 @@
-import { isPersonal, isProperty, isWikidata, newStatementId, tripleKey, type EntityId, type Summary, type Triple } from './model'
+import { isPersonal, isProperty, isWikidata, newStatementId, tripleKey, type EntityId, type Summary, type Texts, type Triple } from './model'
 import { APP_GRAPH, dateTime, iri, literal, propIris, referenceIri, statementIri, type ChangeSet, type Quad } from './rdf'
 import type { Repository } from './repository'
-import { checkSteps, entitiesOf, parseStack, type Facts, type NodeText, type StackError, type StackItem, type Step } from './stack'
+import { checkSteps, entitiesOf, parseStack, type Facts, type NodeText, type StackError, type StackItem, type Step, type ValueType } from './stack'
 import type { WikidataSource } from './wikidata'
 
 export interface Check {
   steps: Step[]
   facts: Facts
   error?: StackError
+}
+
+/** Wikidata may be slow, paused or offline: personal data must never wait for it for long. */
+const PATIENCE = 4_000
+const patiently = <T>(work: Promise<T>): Promise<T | undefined> => {
+  let timer: ReturnType<typeof setTimeout>
+  const limit = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), PATIENCE)
+  })
+  return Promise.race([work.catch(() => undefined), limit]).finally(() => clearTimeout(timer))
 }
 
 async function gatherFacts(steps: Step[], repo: Repository, wikidata: WikidataSource): Promise<Facts> {
@@ -20,8 +30,7 @@ async function gatherFacts(steps: Step[], repo: Repository, wikidata: WikidataSo
     repo.statementsMatching(triples),
     repo.summaries(ids),
     steps.some((s) => s.type.endsWith('Favorite')) ? repo.appState() : undefined,
-    // Wikidata being offline must not prevent editing the personal graph.
-    Promise.all(subjects.map((id) => wikidata.entity(id).catch(() => undefined))),
+    Promise.all(subjects.map((id) => patiently(wikidata.entity(id)))),
   ])
   const onWikidata = new Set(
     entities.flatMap((e) => e?.claims.flatMap((c) => (c.target ? [tripleKey({ s: e.id, p: c.property, o: c.target })] : [])) ?? []),
@@ -36,22 +45,39 @@ async function gatherFacts(steps: Step[], repo: Repository, wikidata: WikidataSo
 
 /** Finds the first problem in the stack, if any. Reads both graphs but changes nothing. */
 export async function checkStack(items: StackItem[], repo: Repository, wikidata: WikidataSource): Promise<Check> {
-  const { steps, error } = parseStack(items)
-  const facts = await gatherFacts(steps, repo, wikidata)
+  const { steps: parsed, error } = parseStack(items)
+  const facts = await gatherFacts(parsed, repo, wikidata)
+  // "Me" or a date may exist already: it is then used as it is, not created again.
+  const steps = parsed.filter((s) => s.type !== 'createNode' || !facts.known.has(s.node))
   // An error lower in the stack comes first: it is the one to fix before the others.
   return { steps, facts, error: checkSteps(steps, facts) ?? error }
 }
 
+const texts = (s: string, p: string, list: Texts): Quad[] =>
+  Object.entries(list).filter(([, v]) => v.trim()).map(([lang, v]) => ({ s, p, o: literal(v.trim(), lang) }))
 const textQuads = (s: string, t: NodeText): Quad[] => [
-  { s, p: 'rdfs:label', o: literal(t.label, t.lang) },
-  ...(t.description ? [{ s, p: 'schema:description', o: literal(t.description, t.lang) }] : []),
+  ...texts(s, 'rdfs:label', t.labels ?? { [t.lang]: t.label }),
+  ...texts(s, 'schema:description', t.descriptions ?? { [t.lang]: t.description }),
 ]
 
+const DATATYPES: Record<ValueType, string> = {
+  date: 'xsd:date', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral',
+}
+function valueQuads(s: string, value: NodeText['value']): Quad[] {
+  if (!value) return []
+  const datatype = DATATYPES[value.type]
+  if (!datatype) throw new Error(`Unknown value type: ${value.type}`)
+  return [
+    { s, p: 'rdf:value', o: literal(value.text, datatype) },
+    ...(value.unit ? [{ s, p: 'knl:unit', o: iri(value.unit) }] : []),
+  ]
+}
+
 /** Copies the labels of a Wikidata entity, so that the personal graph is readable on its own. */
-const wikidataReference = (id: EntityId, summary?: Summary): Quad[] => [
+const wikidataReference = (id: EntityId, summary: Summary): Quad[] => [
   { s: iri(id), p: 'rdf:type', o: 'knl:WikidataReference' },
-  ...Object.entries(summary?.labels ?? {}).map(([lang, v]) => ({ s: iri(id), p: 'rdfs:label', o: literal(v, lang) })),
-  ...Object.entries(summary?.descriptions ?? {}).map(([lang, v]) => ({
+  ...Object.entries(summary.labels).map(([lang, v]) => ({ s: iri(id), p: 'rdfs:label', o: literal(v, lang) })),
+  ...Object.entries(summary.descriptions).map(([lang, v]) => ({
     s: iri(id), p: 'schema:description', o: literal(v, lang),
   })),
 ]
@@ -78,6 +104,7 @@ export async function buildChanges(
         insert.push(
           { s, p: 'rdf:type', o: isProperty(step.node) ? 'knl:Property' : 'knl:Node' },
           ...textQuads(s, step.text),
+          ...valueQuads(s, step.text.value),
           { s, p: 'schema:dateCreated', o: at },
         )
         break
@@ -134,9 +161,8 @@ export async function buildChanges(
   }
 
   if (referenced.size) {
-    const list = await wikidata.summaries([...referenced]).catch(() => [] as Summary[])
-    const byId = new Map(list.map((s) => [s.id, s]))
-    for (const id of referenced) insert.push(...wikidataReference(id, byId.get(id)))
+    // An entity left without its copy stays unknown, so its next use tries again.
+    for (const s of (await patiently(wikidata.summaries([...referenced]))) ?? []) insert.push(...wikidataReference(s.id, s))
   }
   return { insert: dedupe(insert), remove: dedupe(remove) }
 }

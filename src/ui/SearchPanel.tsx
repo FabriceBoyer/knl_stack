@@ -1,71 +1,22 @@
 import { CirclePlus, Search, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { fold, isProperty, type EntityId } from '../core/model'
-import { expectsProperty } from '../core/stack'
+import { useEffect, useRef, useState } from 'react'
 import type { Key } from '../i18n'
-import { newestFirst, repository, useStore, wikidata } from '../state/store'
+import { useStore } from '../state/store'
 import { EntityList } from './Entity'
-import { arrowNavigation, useDebounced, useLang, useLoad, useT } from './hooks'
-
-type Kind = 'all' | 'nodes' | 'properties'
-
-/** Matches the labels already in memory, in any language. */
-function useLocalMatches(ids: EntityId[], text: string) {
-  const summaries = useStore((s) => s.summaries)
-  const words = fold(text).split(/\s+/).filter(Boolean)
-  return ids.filter((id) => {
-    const s = summaries[id]
-    const haystack = fold([id, ...Object.values(s?.labels ?? {}), ...Object.values(s?.descriptions ?? {})].join(' '))
-    return words.every((w) => haystack.includes(w))
-  })
-}
+import { arrowNavigation, useT } from './hooks'
+import { useSearch, type Kind } from './useSearch'
 
 export function SearchPanel() {
   const t = useT()
-  const lang = useLang()
   const input = useRef<HTMLInputElement>(null)
   const text = useStore((s) => s.searchText)
   const focus = useStore((s) => s.searchFocus)
   const [kind, setKind] = useState<Kind>('all')
-  const { favorites, stacked, visited, items, revision, settings } = useStore()
-  const query = useDebounced(text.trim(), 350)
+  const { groups, loading, error, query } = useSearch(text, kind)
 
   useEffect(() => {
     if (focus) input.current?.focus({ preventScroll: true })
   }, [focus])
-
-  const stackIds = useMemo(() => {
-    const now = items.flatMap((i) => (i.kind === 'entity' ? [i.entity] : [])).reverse()
-    return [...new Set([...now, ...newestFirst(stacked)])]
-  }, [items, stacked])
-  const localFavorites = useLocalMatches(useMemo(() => newestFirst(favorites), [favorites]), text)
-  const localStack = useLocalMatches(stackIds, text)
-  const localNav = useLocalMatches(useMemo(() => newestFirst(visited), [visited]), text)
-
-  const enough = query.length >= 2
-  const personal = useLoad(`${query}/${revision}`, async () => (enough ? repository().search(query) : []))
-  const remote = useLoad(`${query}/${lang}/${settings.api}`, async () =>
-    enough ? (await wikidata.search(query, lang)).map((s) => s.id) : [],
-  )
-
-  const propertiesFirst = expectsProperty(items)
-
-  // Each entity shows once, in the first group that has it.
-  const seen = new Set<EntityId>()
-  const groups = (
-    [
-      ['favorites', localFavorites], ['stack', localStack], ['nav', localNav],
-      ['personal', personal.data ?? []], ['wikidata', remote.data ?? []],
-    ] as const
-  ).map(([name, ids]) => ({
-    name,
-    ids: ids.filter((id) => {
-      if (seen.has(id) || (kind !== 'all' && isProperty(id) !== (kind === 'properties'))) return false
-      seen.add(id)
-      return true
-    }).sort((a, b) => (propertiesFirst ? Number(isProperty(b)) - Number(isProperty(a)) : 0)),
-  })).filter((g) => g.ids.length)
-  const loading = text.trim().length >= 2 && (query !== text.trim() || remote.loading)
 
   return (
     <>
@@ -98,8 +49,8 @@ export function SearchPanel() {
           </section>
         ))}
         {loading && <p className="muted" role="status">{t('search.loading')}</p>}
-        {!loading && remote.error && <p className="notice" data-tone="error">{t('search.failed', remote.error)}</p>}
-        {!loading && !remote.error && !groups.length && (
+        {!loading && error && <p className="notice" data-tone="error">{t('search.failed', error)}</p>}
+        {!loading && !error && !groups.length && (
           <p className="muted hint">{text.trim() ? t('search.none', text.trim()) : t('search.start')}</p>
         )}
       </div>

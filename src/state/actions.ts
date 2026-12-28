@@ -1,21 +1,24 @@
 import {
-  BookOpen, Braces, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
+  BookmarkPlus, BookOpen, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
   type LucideIcon,
 } from 'lucide-react'
-import { isPersonal, isWikidata, newItemId } from '../core/model'
+import { BUILT_IN, slotOf, type Template } from '../core/templates'
+import { isPersonal, isWikidata, newItemId, type Texts } from '../core/model'
 import type { OpName } from '../core/stack'
 import type { Key } from '../i18n'
 import { resolveTheme } from './settings'
 import {
-  applyStack, clearStack, currentSelection, exportGraph, focusSearch, isDraft, pushEntity, pushOp, redo, refreshFromWikidata,
+  applyStack, applyTemplate, clearStack, currentSelection, exportGraph, focusSearch, isDraft, openSlots, pushEntity, pushHere, pushMe, pushNow, pushOp, pushToday, redo, refreshFromWikidata,
   rememberAction, removeItem, replaceItems, restoreLast, show, undo, updateSettings, useStore,
 } from './store'
 
-export type Category = 'view' | 'stackable' | 'stack' | 'tool'
+export type Category = 'view' | 'stackable' | 'stack' | 'template' | 'tool'
 export interface Action {
   id: string
   label: Key
+  /** Text to display instead of `label`, for templates. */
+  name?: Texts
   category: Category
   icon: LucideIcon
   run: () => void
@@ -82,6 +85,16 @@ export const ACTIONS: Action[] = [
     enabled: () => state().items.length > 1,
   },
 
+  { id: 'pushMe', label: 'action.pushMe', category: 'stack', icon: UserRound, run: () => void pushMe() },
+  { id: 'pushToday', label: 'action.pushToday', category: 'stack', icon: CalendarDays, run: () => void pushToday() },
+  { id: 'pushNow', label: 'action.pushNow', category: 'stack', icon: CalendarClock, run: () => void pushNow() },
+  { id: 'pushHere', label: 'action.pushHere', category: 'stack', icon: MapPin, run: () => void pushHere() },
+  { id: 'pushValue', label: 'action.pushValue', category: 'stack', icon: Coins, run: () => useStore.setState({ sheet: 'value' }) },
+
+  { id: 'templates', label: 'action.templates', category: 'template', icon: LayoutTemplate, run: () => useStore.setState({ sheet: 'templates' }) },
+  { id: 'fillSlots', label: 'action.fillSlots', category: 'template', icon: ListChecks, run: () => openSlots(), enabled: () => state().items.some(slotOf) },
+  { id: 'saveTemplate', label: 'action.saveTemplate', category: 'template', icon: BookmarkPlus, run: () => useStore.setState({ sheet: 'saveTemplate' }), enabled: () => state().items.length > 0 && state().status === 'online' },
+
   { id: 'refresh', label: 'action.refresh', category: 'tool', icon: RefreshCw, run: () => void refreshFromWikidata(currentSelection()!), enabled: selectedWikidata },
   {
     id: 'openWikidata', label: 'action.openWikidata', category: 'tool', icon: ExternalLink, enabled: selectedWikidata,
@@ -95,6 +108,13 @@ export const ACTIONS: Action[] = [
     run: () => updateSettings({ theme: resolveTheme(state().settings) === 'dark' ? 'light' : 'dark' }),
   },
 ]
+/** Each template is also an action, so the palette finds it by name. */
+const templateAction = (template: Template): Action => ({
+  id: `template:${template.id}`, label: 'action.templates', name: template.name, category: 'template', icon: LayoutTemplate,
+  run: () => void applyTemplate(template),
+})
+export const templateActions = (saved: Template[]) => [...saved, ...BUILT_IN].map(templateAction)
+
 const byId = new Map(ACTIONS.map((a) => [a.id, a]))
 export const action = (id: string) => byId.get(id)!
 export const isEnabled = (a: Action) => a.enabled?.() ?? true

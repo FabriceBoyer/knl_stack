@@ -8,6 +8,7 @@ PREFIX schema: <http://schema.org/>
 PREFIX prov: <http://www.w3.org/ns/prov#>
 PREFIX wikibase: <http://wikiba.se/ontology#>
 PREFIX pr: <http://www.wikidata.org/prop/reference/>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
 PREFIX knl: <urn:knl:ontology:>
 `
 const WD = 'http://www.wikidata.org/'

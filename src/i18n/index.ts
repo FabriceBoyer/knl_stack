@@ -95,6 +95,24 @@ const fr = {
   'settings.data': 'Mes données', 'settings.clearNav': 'Effacer l’historique de navigation',
   'settings.clearStacked': 'Effacer l’historique de la pile', 'settings.cleared': 'Effacé', 'settings.mixed':
     'Cette page est en HTTPS : le navigateur bloquera un serveur en HTTP qui n’est pas sur cette machine.',
+  // Templates, slots and special nodes
+  'cat.template': 'Modèle', 'action.templates': 'Partir d’un modèle', 'action.fillSlots': 'Compléter la pile',
+  'action.saveTemplate': 'Enregistrer la pile comme modèle', 'action.pushMe': 'Empiler « Moi »',
+  'action.pushToday': 'Empiler la date du jour', 'action.pushNow': 'Empiler la date et l’heure',
+  'action.pushHere': 'Empiler ma position', 'action.pushValue': 'Empiler une date ou un montant',
+  'error.emptySlot': 'À compléter : {0}.', 'slot.empty': 'À compléter', 'slot.optional': 'Facultatif',
+  'slots.title': 'Compléter', 'slots.fillCount': 'Compléter la pile ({0})', 'slots.none': 'Plus rien à compléter.',
+  'slots.addAnother': 'Ajouter un autre', 'slots.choose': 'Choisir…', 'slots.seeStack': 'Voir la pile',
+  'slots.me': 'Moi', 'slots.here': 'Ma position', 'slots.create': 'Créer « {0} »', 'slots.currency': 'Devise',
+  'slots.clear': 'Vider ce champ', 'slots.details': 'Détails',
+  'template.mine': 'Mes modèles', 'template.builtIn': 'Modèles fournis', 'template.delete': 'Supprimer le modèle {0}',
+  'template.confirm': 'Supprimer ?', 'template.saved': 'Modèle « {0} » enregistré', 'template.name': 'Nom du modèle',
+  'template.ask': 'À compléter à chaque utilisation', 'template.askHint': 'Les éléments non cochés restent fixes.',
+  'template.save': 'Enregistrer le modèle', 'template.replace': 'Remplacer le modèle',
+  'value.title': 'Date ou montant', 'value.date': 'Date', 'value.dateTime': 'Date et heure', 'value.amount': 'Montant',
+  'place.insecure': 'La position exige une adresse HTTPS ou localhost.', 'place.searching': 'Recherche de la position…',
+  'place.denied': 'Position refusée. Autorise-la pour ce site dans le navigateur.', 'place.unavailable': 'Position introuvable pour le moment.',
+  'history.remove': 'Retirer {0} de l’historique',
 }
 export type Key = keyof typeof fr
 
@@ -180,6 +198,23 @@ const en: Record<Key, string> = {
   'settings.data': 'My data', 'settings.clearNav': 'Clear navigation history',
   'settings.clearStacked': 'Clear stack history', 'settings.cleared': 'Cleared', 'settings.mixed':
     'This page uses HTTPS: the browser will block an HTTP server that is not on this machine.',
+  'cat.template': 'Template', 'action.templates': 'Start from a template', 'action.fillSlots': 'Fill in the stack',
+  'action.saveTemplate': 'Save stack as template', 'action.pushMe': 'Add “Me” to stack',
+  'action.pushToday': 'Add today’s date to stack', 'action.pushNow': 'Add date and time to stack',
+  'action.pushHere': 'Add my position to stack', 'action.pushValue': 'Add a date or amount to stack',
+  'error.emptySlot': 'To fill in: {0}.', 'slot.empty': 'To fill in', 'slot.optional': 'Optional',
+  'slots.title': 'Fill in', 'slots.fillCount': 'Fill in the stack ({0})', 'slots.none': 'Nothing left to fill in.',
+  'slots.addAnother': 'Add another', 'slots.choose': 'Choose…', 'slots.seeStack': 'See stack',
+  'slots.me': 'Me', 'slots.here': 'My position', 'slots.create': 'Create “{0}”', 'slots.currency': 'Currency',
+  'slots.clear': 'Clear this field', 'slots.details': 'Details',
+  'template.mine': 'My templates', 'template.builtIn': 'Built-in templates', 'template.delete': 'Delete template {0}',
+  'template.confirm': 'Delete?', 'template.saved': 'Template “{0}” saved', 'template.name': 'Template name',
+  'template.ask': 'To fill in each time', 'template.askHint': 'Unticked items stay fixed.',
+  'template.save': 'Save template', 'template.replace': 'Replace template',
+  'value.title': 'Date or amount', 'value.date': 'Date', 'value.dateTime': 'Date and time', 'value.amount': 'Amount',
+  'place.insecure': 'Position needs an HTTPS or localhost address.', 'place.searching': 'Looking for your position…',
+  'place.denied': 'Position refused. Allow it for this site in the browser.', 'place.unavailable': 'Position not available right now.',
+  'history.remove': 'Remove {0} from history',
 }
 
 const dictionaries = { fr, en }

@@ -69,6 +69,16 @@ Alice                       ← 1  sujet
 
 Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres liens à toute entité Wikidata.
 
+### Les modèles
+
+« Partir d'un modèle » prépare une pile et ouvre un formulaire avec les champs à compléter. Un champ facultatif laissé vide est ignoré. Modèles fournis : rendez-vous simple ou détaillé, note de journal, argent qu'on me doit, emprunt, idée, activité faite, tâche, personne rencontrée, dépense, chose à voir ou lire, lieu à retenir.
+
+**Enregistrer la pile comme modèle** garde ta pile sous un nom, dans le graphe. Coche les éléments à redemander à chaque fois ; les autres restent fixes. Réutiliser un nom remplace le modèle ; la corbeille le supprime.
+
+### Les nœuds spéciaux
+
+« Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache ; un rendez-vous avec une heure est lié à son nœud « date et heure », pas au jour. « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
+
 ### Les panneaux
 
 | Panneau | Contenu |
@@ -76,7 +86,7 @@ Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres lien
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
 | Sélection | Détails du nœud, liens entrants et sortants ; tes liens apparaissent en premier |
 | Pile | Les modifications en préparation |
-| Historique | Favoris, navigation, objets empilés |
+| Historique | Favoris, navigation, objets empilés ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, thème, cache, export |
 
@@ -105,7 +115,7 @@ curl -X POST http://localhost:9050/store -H 'Content-Type: application/n-quads' 
 | Donnée | Emplacement |
 | --- | --- |
 | Nœuds, liens, justifications | Oxigraph, graphe par défaut |
-| Favoris, historiques, pile en cours, dernières actions | Oxigraph, graphe `urn:knl:graph:app` ; partagés entre appareils |
+| Favoris, historiques, modèles, pile en cours, dernières actions | Oxigraph, graphe `urn:knl:graph:app` ; partagés entre appareils |
 | Cache Wikidata | IndexedDB du navigateur, sans expiration |
 | Réglages, liste d'annulation | Navigateur |
 
@@ -124,6 +134,8 @@ Les liens suivent la forme de Wikidata : un triplet direct, facile à interroger
     prov:wasDerivedFrom <urn:knl:reference:s1-Nmail> .
 <urn:knl:reference:s1-Nmail> a wikibase:Reference ; pr:P248 <urn:knl:entity:Nmail> .
 ```
+
+Les nœuds spéciaux portent en plus une valeur typée (`rdf:value` : `xsd:date`, `xsd:dateTime`, `xsd:decimal` avec `knl:unit`, ou `geo:wktLiteral`), utilisable dans des filtres SPARQL. Quand Wikidata n'a pas la propriété voulue (créancier, débiteur, montant, échéance…), les modèles créent une propriété personnelle.
 
 Les libellés des entités Wikidata utilisées sont copiés, pour que le graphe reste lisible seul. **Pourquoi Oxigraph** : SPARQL 1.1 en lecture et écriture, transactions, persistance et CORS intégrés. QLever vise surtout de très gros graphes en lecture, et Dgraph ne parle pas SPARQL.
 
@@ -158,7 +170,7 @@ npm run dev
 | `src/ui` | Panneaux et styles |
 | `src/i18n` | Textes français et anglais |
 
-Pour ajouter une action, ajoute une entrée dans `src/state/actions.ts` : palette et documentation la reprennent.
+Pour ajouter un modèle fourni, complète `BUILT_IN` dans `src/core/templates.ts`. Pour ajouter une action, ajoute une entrée dans `src/state/actions.ts` : palette et documentation la reprennent.
 
 ### Déploiement
 

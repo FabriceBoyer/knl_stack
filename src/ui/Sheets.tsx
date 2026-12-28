@@ -1,35 +1,19 @@
-import { Search, X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Search } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { fold, pickText } from '../core/model'
-import { ACTIONS, isEnabled, runAction, type Category } from '../state/actions'
+import { ACTIONS, isEnabled, runAction, templateActions, type Action, type Category } from '../state/actions'
 import { currentSelection, pushEdit, pushNew, show, useStore } from '../state/store'
 import { arrowNavigation, useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
+import { Sheet } from './Sheet'
+import { SaveTemplateSheet, SlotsSheet, TemplatesSheet, ValueSheet } from './TemplateSheets'
 
-const closeSheet = () => useStore.setState({ sheet: null })
 const hasKeyboard = () => matchMedia('(hover: hover) and (pointer: fine)').matches
-
-/** A native modal dialog: focus trap, Escape and the Android back gesture come with it. */
-function Sheet({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
-  const t = useT()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    if (!dialog.open) dialog.showModal()
-  }, [])
-  return (
-    <dialog ref={ref} className={`sheet ${className ?? ''}`} aria-label={title} onClose={closeSheet}
-      onClick={(e) => e.target === e.currentTarget && closeSheet()}>
-      <div className="sheet-body">
-        <header><h2>{title}</h2><button className="icon-button" aria-label={t('close')} onClick={closeSheet}><X /></button></header>
-        {children}
-      </div>
-    </dialog>
-  )
-}
 
 function Palette() {
   const t = useT()
+  const lang = useLang()
+  const templates = useStore((s) => s.templates)
   const [text, setText] = useState('')
   const [category, setCategory] = useState<Category | 'all'>('all')
   // Order is fixed while the palette is open: the last used actions come first.
@@ -41,8 +25,9 @@ function Palette() {
   }, [])
   const age = (id: string) => (recent.includes(id) ? recent.indexOf(id) : Infinity)
   const words = fold(text).split(/\s+/).filter(Boolean)
-  const shown = ACTIONS.filter((a) => {
-    const haystack = fold(`${t(a.label)} ${t(`cat.${a.category}`)} ${a.id}`)
+  const nameOf = (a: Action) => pickText(a.name, lang) ?? t(a.label)
+  const shown = [...ACTIONS, ...templateActions(templates)].filter((a) => {
+    const haystack = fold(`${nameOf(a)} ${t(`cat.${a.category}`)} ${a.id}`)
     return (category === 'all' || a.category === category) && words.every((w) => haystack.includes(w))
   }).sort((a, b) => (age(a.id) === age(b.id) ? 0 : age(a.id) - age(b.id)))
 
@@ -58,13 +43,13 @@ function Palette() {
           <input ref={input} type="search" enterKeyHint="go" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('palette.search')} aria-label={t('palette.search')} />
         </form>
         <Segments value={category} onChange={setCategory}
-          options={[['all', 'palette.all'], ['stackable', 'cat.stackable'], ['stack', 'cat.stack'], ['view', 'cat.view'], ['tool', 'cat.tool']]} />
+          options={[['all', 'palette.all'], ['stackable', 'cat.stackable'], ['stack', 'cat.stack'], ['template', 'cat.template'], ['view', 'cat.view'], ['tool', 'cat.tool']]} />
         <ul className="palette-list">
           {shown.map((a) => (
             <li key={a.id}>
               <button data-nav disabled={!isEnabled(a)} onClick={() => runAction(a)}>
                 <span className="action-icon" data-tone={a.category}><a.icon /></span>
-                <span className="clip">{t(a.label)}</span>
+                <span className="clip">{nameOf(a)}</span>
                 {a.keys && <kbd>{a.keys}</kbd>}
               </button>
             </li>
@@ -115,5 +100,12 @@ function NodeForm({ mode }: { mode: 'create' | 'edit' }) {
 export function Sheets() {
   const sheet = useStore((s) => s.sheet)
   if (!sheet) return null
-  return sheet === 'palette' ? <Palette /> : <NodeForm key={sheet} mode={sheet} />
+  switch (sheet) {
+    case 'palette': return <Palette />
+    case 'templates': return <TemplatesSheet />
+    case 'slots': return <SlotsSheet />
+    case 'value': return <ValueSheet />
+    case 'saveTemplate': return <SaveTemplateSheet />
+    default: return <NodeForm key={sheet} mode={sheet} />
+  }
 }

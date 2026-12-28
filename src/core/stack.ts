@@ -1,16 +1,42 @@
-import { isProperty, isWikidata, tripleKey, type EntityId, type Lang, type Statement, type Triple } from './model'
+import { isProperty, isWikidata, tripleKey, type EntityId, type Lang, type Statement, type Texts, type Triple } from './model'
 
 export interface NodeText {
   label: string
   description: string
   lang: Lang
+  /** Texts known in several languages; they replace "label" and "description". */
+  labels?: Texts
+  descriptions?: Texts
+  /** Machine-readable value of a date, an amount or a position. */
+  value?: { type: ValueType; text: string; unit?: EntityId }
+}
+export type ValueType = 'date' | 'dateTime' | 'decimal' | 'point'
+
+/** A place to fill in. Items that share a key are filled together. */
+export interface Slot {
+  key: string
+  name: Texts
+  type: 'new' | 'date' | 'dateTime' | 'amount' | 'entity' | 'property'
+  /** When left empty, the operation that uses it is skipped. */
+  optional?: boolean
+  /** Filled with the current date or time when the template is used. */
+  auto?: boolean
+  /** Accepts several values: the whole sentence is repeated for each. */
+  many?: boolean
+  /** Also asks for a longer text, kept as the description of the new node. */
+  long?: boolean
+  /** Initial name of the new node; {date} is replaced. */
+  prefill?: Texts
+  /** Usual choices, one tap away. */
+  options?: EntityId[]
 }
 export type OpName =
   | 'addLink' | 'removeLink' | 'addJustification' | 'addFavorite' | 'removeFavorite' | 'editNode' | 'deleteNode'
 
 export type StackItem =
   /** `draft` is set for a node that will be created when the stack is applied. */
-  | { id: string; kind: 'entity'; entity: EntityId; draft?: NodeText }
+  | { id: string; kind: 'entity'; entity: EntityId; draft?: NodeText; slot?: Slot }
+  | { id: string; kind: 'slot'; slot: Slot }
   | { id: string; kind: 'statement'; statement: Statement }
   | { id: string; kind: 'op'; op: OpName; text?: NodeText }
 
@@ -23,7 +49,7 @@ export type Step = { item: string } & (
 )
 
 export type ErrorCode =
-  | 'missingOperands' | 'missingOperation' | 'notProperty' | 'notNode'
+  | 'missingOperands' | 'emptySlot' | 'missingOperation' | 'notProperty' | 'notNode'
   | 'linkExists' | 'linkExistsWikidata' | 'linkNotFound' | 'wikidataLink' | 'wikidataNode'
   | 'justificationExists' | 'alreadyFavorite' | 'notFavorite' | 'nodeMissing' | 'conflict'
 export interface StackError {
@@ -32,16 +58,16 @@ export interface StackError {
   /** Entities the message talks about. */
   about?: EntityId[]
   count?: number
+  slot?: Slot
 }
 
 type Value =
   | { type: 'entity'; id: EntityId; item: string; draft: boolean }
   /** `done` links result from an operation: they may be justified, or simply left there. */
   | { type: 'link'; triple: Triple; item: string; done: boolean }
-
-const ARITY: Record<OpName, number> = {
-  addLink: 3, removeLink: 3, addJustification: 4, addFavorite: 1, removeFavorite: 1, editNode: 1, deleteNode: 1,
-}
+  | { type: 'slot'; slot: Slot; item: string }
+  /** Result of an operation skipped because an optional slot is empty. */
+  | { type: 'skipped'; item: string }
 
 /**
  * Reads the stack from bottom to top in postfix order: operands first, then the operation.
@@ -51,15 +77,27 @@ const ARITY: Record<OpName, number> = {
 export function parseStack(items: StackItem[]): { steps: Step[]; error?: StackError } {
   const steps: Step[] = []
   const values: Value[] = []
-  const created = new Set<EntityId>()
+  const drafts = new Map(items.flatMap((i) => (i.kind === 'entity' && i.draft ? [[i.entity, { item: i.id, text: i.draft }] as const] : [])))
+
+  /** New nodes are created just before their first use, so that skipped operations create nothing. */
+  const emit = (step: Step) => {
+    for (const node of entitiesOf(step)) create(node)
+    steps.push(step)
+  }
+  const create = (node: EntityId) => {
+    const draft = drafts.get(node)
+    if (!draft) return
+    drafts.delete(node)
+    steps.push({ item: draft.item, type: 'createNode', node, text: draft.text })
+  }
 
   for (const item of items) {
     if (item.kind === 'entity') {
-      if (item.draft && !created.has(item.entity)) {
-        created.add(item.entity)
-        steps.push({ item: item.id, type: 'createNode', node: item.entity, text: item.draft })
-      }
       values.push({ type: 'entity', id: item.entity, item: item.id, draft: !!item.draft })
+      continue
+    }
+    if (item.kind === 'slot') {
+      values.push({ type: 'slot', slot: item.slot, item: item.id })
       continue
     }
     if (item.kind === 'statement') {
@@ -71,67 +109,85 @@ export function parseStack(items: StackItem[]): { steps: Step[]; error?: StackEr
     const fail = (code: ErrorCode, about?: EntityId[], count?: number) => ({
       steps, error: { item: item.id, code, about, count },
     })
-    const available = () => {
-      const lastLink = values.findLastIndex((v) => v.type === 'link')
-      return values.length - 1 - lastLink
-    }
-    /** Pops subject, property and object, or explains what is wrong. */
-    const popTriple = (extra = 0): Triple | StackError => {
-      if (available() < 3) {
-        return { item: item.id, code: 'missingOperands', count: Math.max(3 - available(), 1) + extra }
-      }
-      const [s, p, o] = values.splice(-3).map((v) => (v as Value & { type: 'entity' }).id)
+    const isResult = (v: Value | undefined) => v?.type === 'link' || v?.type === 'skipped'
+    /** Pops subject, property and object, or explains what is wrong. "skip" means: optional and left empty. */
+    const popTriple = (extra = 0): Triple | StackError | 'skip' => {
+      const available = values.length - 1 - values.findLastIndex(isResult)
+      if (available < 3) return { item: item.id, code: 'missingOperands', count: Math.max(3 - available, 1) + extra }
+      const three = values.splice(-3) as (Value & { type: 'entity' | 'slot' })[]
+      const empty = three.filter((v) => v.type === 'slot')
+      if (empty.some((v) => v.slot.optional)) return 'skip'
+      if (empty.length) return { item: empty[0].item, code: 'emptySlot', slot: empty[0].slot }
+      const [s, p, o] = three.map((v) => (v as Value & { type: 'entity' }).id)
       return isProperty(p) ? { s, p, o } : { item: item.id, code: 'notProperty', about: [p] }
     }
+    const done = (triple: Triple) => values.push({ type: 'link', triple, item: item.id, done: true })
+    const skip = () => values.push({ type: 'skipped', item: item.id })
 
     switch (item.op) {
       case 'addLink': {
         const t = popTriple()
+        if (t === 'skip') {
+          skip()
+          break
+        }
         if ('code' in t) return { steps, error: t }
-        steps.push({ item: item.id, type: 'addLink', triple: t })
-        values.push({ type: 'link', triple: t, item: item.id, done: true })
+        emit({ item: item.id, type: 'addLink', triple: t })
+        done(t)
         break
       }
       case 'removeLink': {
         const top = values.at(-1)
         const t = top?.type === 'link' && !top.done ? (values.pop() as typeof top).triple : popTriple()
+        if (t === 'skip') break
         if ('code' in t) return { steps, error: t }
-        steps.push({ item: item.id, type: 'removeLink', triple: t })
+        emit({ item: item.id, type: 'removeLink', triple: t })
         break
       }
       case 'addJustification': {
         const source = values.pop()
         if (!source) return fail('missingOperands', undefined, 2)
-        if (source.type !== 'entity') return fail('missingOperands', undefined, 1)
+        if (source.type !== 'entity' && source.type !== 'slot') return fail('missingOperands', undefined, 1)
         const top = values.at(-1)
+        // Nothing to justify: the link itself was skipped.
+        if (top?.type === 'skipped') break
         const t = top?.type === 'link' ? (values.pop() as typeof top).triple : popTriple()
+        if (t === 'skip') {
+          skip()
+          break
+        }
         if ('code' in t) return { steps, error: t }
-        steps.push({ item: item.id, type: 'addJustification', triple: t, source: source.id })
-        values.push({ type: 'link', triple: t, item: item.id, done: true })
+        if (source.type === 'entity') emit({ item: item.id, type: 'addJustification', triple: t, source: source.id })
+        else if (!source.slot.optional) return { steps, error: { item: source.item, code: 'emptySlot', slot: source.slot } }
+        done(t)
         break
       }
       default: {
         const v = values.pop()
-        if (!v) return fail('missingOperands', undefined, ARITY[item.op])
+        if (!v) return fail('missingOperands', undefined, 1)
+        if (v.type === 'slot') {
+          if (v.slot.optional) break
+          return { steps, error: { item: v.item, code: 'emptySlot', slot: v.slot } }
+        }
         if (v.type !== 'entity') return fail('notNode')
-        if (item.op === 'editNode') {
-          steps.push({ item: item.id, type: 'editNode', node: v.id, text: item.text! })
-        } else steps.push({ item: item.id, type: item.op, node: v.id })
+        if (item.op === 'editNode') emit({ item: item.id, type: 'editNode', node: v.id, text: item.text! })
+        else emit({ item: item.id, type: item.op, node: v.id })
       }
     }
   }
 
+  const left = values.filter((v) => (v.type === 'link' ? !v.done : v.type !== 'skipped'))
   // New nodes alone are fine: applying simply creates them.
-  const left = values.filter((v) => (v.type === 'link' ? !v.done : true))
-  if (left.some((v) => v.type === 'link' || !v.draft)) {
+  if (left.some((v) => v.type !== 'entity' || !v.draft)) {
     return { steps, error: { item: left.at(-1)!.item, code: 'missingOperation', count: left.length } }
   }
+  for (const v of left) if (v.type === 'entity') create(v.id)
   return { steps }
 }
 
 /** True when the last item is a lone subject, so that a property most likely comes next. */
 export function expectsProperty(items: StackItem[]): boolean {
-  const start = items.findLastIndex((i) => i.kind !== 'entity') + 1
+  const start = items.findLastIndex((i) => i.kind === 'op' || i.kind === 'statement') + 1
   return (items.length - start) % 3 === 1
 }
 

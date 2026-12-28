@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Command } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { action, runAction } from '../state/actions'
-import { neighbour, PANELS, reconnect, settleOn, show, undo, useStore, type PanelId } from '../state/store'
+import { neighbour, PANELS, reconnect, settleOn, show, useStore, type PanelId } from '../state/store'
 import { DocsPanel } from './DocsPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { useT } from './hooks'
@@ -10,6 +10,7 @@ import { SelectionPanel } from './SelectionPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { Sheets } from './Sheets'
 import { StackPanel } from './StackPanel'
+import { Toast } from './Toast'
 
 const CONTENT: Record<PanelId, ComponentType> = {
   search: SearchPanel, selection: SelectionPanel, stack: StackPanel, history: HistoryPanel, docs: DocsPanel, settings: SettingsPanel,
@@ -104,26 +105,6 @@ function Toolbar() {
         <span className="clip">{t(`panel.${next}`)}</span><ChevronRight />
       </button>
     </nav>
-  )
-}
-
-function Toast() {
-  const t = useT()
-  const toast = useStore((s) => s.toast)
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => useStore.setState({ toast: null }), toast.undo ? 5000 : 3500)
-    return () => clearTimeout(timer)
-  }, [toast])
-  return (
-    <div className="toast-area" role="status">
-      {toast && (
-        <div className="toast" key={toast.key}>
-          <span className="clip">{toast.text}</span>
-          {toast.undo && <button onClick={() => { useStore.setState({ toast: null }); void undo() }}>{t('action.undo')}</button>}
-        </div>
-      )}
-    </div>
   )
 }
 

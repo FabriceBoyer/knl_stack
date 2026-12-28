@@ -1,4 +1,4 @@
-import { newestFirst, useStore } from '../state/store'
+import { forgetFromHistory, newestFirst, useStore } from '../state/store'
 import { EntityList } from './Entity'
 import { arrowNavigation, useT } from './hooks'
 import { Segments } from './SearchPanel'
@@ -17,7 +17,8 @@ export function HistoryPanel() {
         />
       </div>
       <div className="panel-scroll" onKeyDown={arrowNavigation}>
-        {ids.length ? <EntityList key={tab} rows={ids.map((id) => ({ key: id, id }))} label={t(`history.${tab}`)} />
+        {ids.length ? <EntityList key={tab} rows={ids.map((id) => ({ key: id, id }))}
+          onRemove={tab === 'favorites' ? undefined : (id) => void forgetFromHistory(id, tab === 'nav' ? 'lastVisited' : 'lastStacked')} label={t(`history.${tab}`)} />
           : <p className="muted hint">{t(`history.empty.${tab}`)}</p>}
       </div>
     </>

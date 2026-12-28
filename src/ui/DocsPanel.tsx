@@ -18,6 +18,10 @@ const French = () => (
     <h3>Enchaîner</h3>
     <p>Une pile peut contenir plusieurs phrases. Une justification s’ajoute juste après son lien : empile la source, puis « Justifier ». Pour un lien déjà enregistré, déplie-le dans la sélection et touche l’icône de lien pour l’empiler entier.</p>
     <Example lines={[['op', 'Ajouter une justification'], ['entity', 'E-mail du 12 mars'], ['op', 'Ajouter un lien'], ['entity', 'ACME'], ['property', 'employeur'], ['entity', 'Alice']]} />
+    <h3>Partir d’un modèle</h3>
+    <p>Un modèle prépare une pile dont il reste à compléter quelques champs : rendez-vous, note de journal, dette, emprunt, idée, activité… Un champ facultatif laissé vide est simplement ignoré. « Enregistrer la pile comme modèle » garde ta propre pile, en choisissant ce qui sera demandé à chaque fois.</p>
+    <h3>Nœuds spéciaux</h3>
+    <p>« Moi », une date, un montant ou ta position s’empilent depuis les actions. Le même jour donne toujours le même nœud : sélectionne-le pour retrouver tout ce qui s’y rattache.</p>
     <h3>Se déplacer</h3>
     <ul>
       <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
@@ -45,6 +49,10 @@ const English = () => (
     <h3>Chain operations</h3>
     <p>A stack can hold several sentences. A justification goes right after its link: add the source, then “Justify”. For a link that is already saved, unfold it in the selection and tap the link icon to add it whole.</p>
     <Example lines={[['op', 'Add justification'], ['entity', 'Email of March 12'], ['op', 'Add link'], ['entity', 'ACME'], ['property', 'employer'], ['entity', 'Alice']]} />
+    <h3>Start from a template</h3>
+    <p>A template prepares a stack with a few fields left to fill in: appointment, journal entry, debt, borrowing, idea, activity… An optional field left empty is simply skipped. “Save stack as template” keeps your own stack, and lets you choose what is asked each time.</p>
+    <h3>Special nodes</h3>
+    <p>“Me”, a date, an amount or your position can be added to the stack from the actions. The same day always gives the same node: select it to find everything attached to it.</p>
     <h3>Move around</h3>
     <ul>
       <li>Swipe left or right, or use the bottom arrows, to change panel.</li>

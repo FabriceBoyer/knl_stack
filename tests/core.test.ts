@@ -6,6 +6,8 @@ import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
 import { expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
+import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
+import { BUILT_IN, fillSlot, instantiate, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, politeFetch, type WikidataSource } from '../src/core/wikidata'
 
 /** A real Oxigraph, in memory: the same engine as the server. */
@@ -94,7 +96,7 @@ describe('applying to a real store', () => {
       const [st] = await repo.statementsAbout(id)
       expect(st).toMatchObject({ s: 'Nalice', p: 'P108', o: 'Nacme', justifications: ['Nmail'] })
     }
-    expect((await repo.summaries(['Nalice', 'P108'])).map((s) => s.labels.fr).sort()).toEqual(['Alice "A" \\ Zoé\n', 'Nom P108'])
+    expect((await repo.summaries(['Nalice', 'P108'])).map((s) => s.labels.fr).sort()).toEqual(['Alice "A" \\ Zoé', 'Nom P108'])
     expect(await repo.search('zoe')).toEqual(['Nalice'])
     expect(await repo.search('A" \\')).toEqual(['Nalice'])
   })
@@ -211,5 +213,108 @@ describe('politeFetch', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(await Promise.all([first, second])).toEqual(['ok', 'ok'])
     expect(onPause).toHaveBeenCalledExactlyOnceWith(30)
+  })
+})
+
+describe('templates and special nodes', () => {
+  const at = new Date(2026, 11, 28, 14, 30)
+  const fill = (items: StackItem[], name: string, entity: string, label?: string) => {
+    const key = slotOf(items.find((i) => slotOf(i)?.key.endsWith(`/${name}`))!)!.key
+    return fillSlot(items, key, { entity, draft: label ? { label, description: '', lang: 'fr' } : undefined })
+  }
+  const builtIn = (id: string) => instantiate(BUILT_IN.find((x) => x.id === id)!, 'fr', at)
+
+  it('gives the same node for the same value, with a typed value', () => {
+    expect(dateNode('2026-12-28')).toMatchObject({ id: 'Nd20261228', text: { labels: { fr: 'lundi 28 décembre 2026' } } })
+    expect(dateNode('2026-02-30')).toBeUndefined()
+    expect(dateTimeNode('2026-12-28T14:30')!.text.value!.text).toMatch(/^2026-12-28T14:30:00[+-]\d\d:\d\d$/)
+    expect(amountNode('12,5', 'EUR')).toMatchObject({ id: 'Na1250eur', text: { value: { text: '12.50', unit: 'Q4916' }, labels: { fr: '12,50 €' } } })
+    expect(amountNode('012', 'EUR')!.id).toBe('Na1200eur')
+    expect(amountNode('-1', 'EUR')).toBeUndefined()
+    expect(placeNode(48.85661, 2.35222)).toMatchObject({ id: 'Ng13885661823522', text: { value: { text: 'POINT(2.3522 48.8566)' } } })
+  })
+
+  it.each(BUILT_IN.map((x) => [x.id, x] as const))('is complete once its required slots are filled: %s', async (_id, tpl) => {
+    let items = instantiate(tpl, 'fr', at)
+    for (const i of items) {
+      if (i.kind !== 'slot' || i.slot.optional) continue
+      items = i.slot.type === 'new' || i.slot.type === 'entity'
+        ? fillSlot(items, i.slot.key, { entity: `Nx${n++}`, draft: { label: 'X', description: '', lang: 'fr' } })
+        : fillSlot(items, i.slot.key, { entity: amountNode('5', 'EUR')!.id, draft: amountNode('5', 'EUR')!.text })
+    }
+    await apply(...items)
+    const used = client.dump().join('\n')
+    expect(used).toContain('ontology#Statement')
+  })
+
+  it('reports an empty required slot and skips optional ones', async () => {
+    let items = builtIn('owed')
+    expect((await checkStack(items, repo, wikidata)).error).toMatchObject({ code: 'emptySlot', slot: { name: { fr: 'Qui me doit' } } })
+    items = fill(fill(items, 'debtor', 'Nbob', 'Bob'), 'amount', 'Na5000eur', '50 €')
+    await apply(...items)
+    const debts = await repo.statementsAbout('Nme')
+    expect(debts).toHaveLength(1)
+    expect((await repo.statementsAbout(debts[0].s)).map((x) => x.p).sort()).toEqual(['P31', 'P585', 'Ramount', 'Rcreditor', 'Rdebtor'])
+    // The due date was left empty: its property must not be created for nothing.
+    expect(await repo.summaries(['Rduedate'])).toEqual([])
+  })
+
+  it('reuses "me" and the date the second time, and undo keeps them', async () => {
+    const make = (who: string) => fill(fill(builtIn('owed'), 'debtor', who, who), 'amount', 'Na5000eur', '50 €')
+    await apply(...make('Nbob'))
+    await apply(e('Nme'), op('editNode', 'Fabien'))
+    const before = client.dump()
+    const changes = await apply(...make('Neve'))
+    expect((await repo.summaries(['Nme']))[0].labels).toEqual({ fr: 'Fabien' })
+    expect(await repo.statementsAbout('Nme')).toHaveLength(2)
+    await client.update(toUpdate(invert(changes)))
+    expect(client.dump()).toEqual(before)
+  })
+
+  it('repeats a sentence for several values', async () => {
+    let items = fill(builtIn('rdvfull'), 'node', 'Nr', 'Dîner')
+    const key = slotOf(items.find((i) => slotOf(i)?.key.endsWith('/who'))!)!.key
+    items = fillSlot(items, key, { entity: 'Nbob', draft: { label: 'Bob', description: '', lang: 'fr' } })
+    items = repeatSlot(items, key)!
+    const second = items.find((i) => i.kind === 'slot' && i.slot.key.startsWith(`${key}+`))!
+    items = fillSlot(items, slotOf(second)!.key, { entity: 'Neve', draft: { label: 'Eve', description: '', lang: 'fr' } })
+    await apply(...items)
+    expect((await repo.statementsAbout('Nr')).filter((x) => x.p === 'P710').map((x) => x.o).sort()).toEqual(['Nbob', 'Neve'])
+  })
+
+  it('saves a stack as a template and deletes it', async () => {
+    const stack = [draft('Nr', 'Course'), e('P585'), { ...draft('Nd20261228', 'x') }, op('addLink')]
+    const ask = new Map(stack.flatMap((i) => (i.kind === 'entity' && i.draft ? [[i.entity, slotFor(i, i.draft.label, 'fr')] as const] : [])))
+    const saved = { id: 'abc', name: { fr: 'Course' }, items: toTemplateItems(stack, ask) }
+    await repo.saveTemplate('abc', JSON.stringify(saved))
+    const read = JSON.parse((await repo.appState()).templates.abc)
+    const items = instantiate(read, 'fr', new Date(2027, 0, 5))
+    expect(items.map((i) => i.kind)).toEqual(['slot', 'entity', 'entity', 'op'])
+    expect(items[2]).toMatchObject({ entity: 'Nd20270105' })
+    await repo.deleteTemplate('abc')
+    expect((await repo.appState()).templates).toEqual({})
+  })
+
+  it('writes without waiting for a Wikidata that does not answer, and copies labels later', async () => {
+    vi.useFakeTimers()
+    const stuck: WikidataSource = { ...wikidata, summaries: () => new Promise(() => {}), entity: () => new Promise(() => {}) }
+    const checking = checkStack([e('Q1'), e('P1'), e('Q2'), op('addLink')], repo, stuck)
+    await vi.advanceTimersByTimeAsync(5_000)
+    const building = buildChanges(await checking, repo, stuck)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await client.update(toUpdate(await building))
+    vi.useRealTimers()
+    expect(await repo.statementsAbout('Q1')).toHaveLength(1)
+    expect(await repo.summaries(['Q1'])).toEqual([])
+    await apply(e('Q1'), op('addFavorite'))
+    expect((await repo.summaries(['Q1']))[0].labels.fr).toBe('Nom Q1')
+  })
+
+  it('removes a node from one history only', async () => {
+    await repo.touch('Q1', 'lastVisited', '2026-01-01T00:00:00Z')
+    await repo.touch('Q1', 'lastStacked', '2026-01-01T00:00:00Z')
+    await repo.forgetHistory('Q1', ['lastVisited'])
+    const state = await repo.appState()
+    expect([state.visited.size, state.stacked.size]).toEqual([0, 1])
   })
 })

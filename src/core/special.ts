@@ -1,0 +1,79 @@
+import type { EntityId, Lang } from './model'
+import type { NodeText } from './stack'
+
+/**
+ * Special nodes have an id computed from their value: asking for "today" twice gives the
+ * same node, on every device, so everything about a day can be found from that day.
+ */
+export interface SpecialNode {
+  id: EntityId
+  text: NodeText
+}
+export type Currency = keyof typeof CURRENCIES
+export const CURRENCIES = {
+  EUR: { unit: 'Q4916', symbol: '€' },
+  USD: { unit: 'Q4917', symbol: '$' },
+  GBP: { unit: 'Q25224', symbol: '£' },
+  CHF: { unit: 'Q25344', symbol: 'CHF' },
+} as const
+
+const both = (make: (lang: Lang) => string) => ({ fr: make('fr'), en: make('en') })
+const special = (id: EntityId, labels: Record<Lang, string>, descriptions: Record<Lang, string>, value?: NodeText['value']): SpecialNode => ({
+  id, text: { label: labels.fr, description: descriptions.fr, lang: 'fr', labels, descriptions, value },
+})
+const pad = (n: number, size = 2) => String(n).padStart(size, '0')
+const locale = (lang: Lang) => (lang === 'fr' ? 'fr-FR' : 'en-GB')
+
+export const ME = 'Nme'
+export const me = () =>
+  special(ME, { fr: 'Moi', en: 'Me' }, { fr: 'La personne à qui appartient ce graphe', en: 'The person this graph belongs to' })
+
+/** Values of the native date fields: "2026-12-28" and "2026-12-28T14:30", in local time. */
+export const toDateInput = (d: Date) => `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const toDateTimeInput = (d: Date) => `${toDateInput(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+export function dateNode(input: string): SpecialNode | undefined {
+  if (!/^\d{4}-\d\d-\d\d$/.test(input)) return undefined
+  const date = new Date(`${input}T12:00`)
+  if (Number.isNaN(date.getTime()) || toDateInput(date) !== input) return undefined
+  const format = (lang: Lang) => date.toLocaleDateString(locale(lang), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  return special(`Nd${input.replaceAll('-', '')}`, both(format), { fr: `Jour ${input}`, en: `Day ${input}` }, { type: 'date', text: input })
+}
+
+export function dateTimeNode(input: string): SpecialNode | undefined {
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input)) return undefined
+  const date = new Date(input)
+  if (Number.isNaN(date.getTime())) return undefined
+  const offset = -date.getTimezoneOffset()
+  const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}:${pad(Math.abs(offset) % 60)}`
+  const format = (lang: Lang) =>
+    date.toLocaleString(locale(lang), { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return special(
+    `Nt${input.replace(/\D/g, '')}`, both(format), { fr: 'Date et heure', en: 'Date and time' },
+    { type: 'dateTime', text: `${input}:00${zone}` },
+  )
+}
+
+export function amountNode(input: string, currency: Currency): SpecialNode | undefined {
+  const clean = input.trim().replace(',', '.')
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(clean)) return undefined
+  const [whole, cents = ''] = clean.split('.')
+  const text = `${Number(whole)}.${cents.padEnd(2, '0')}`
+  const format = (lang: Lang) =>
+    new Intl.NumberFormat(locale(lang), { style: 'currency', currency, minimumFractionDigits: Number(cents) ? 2 : 0 })
+      .format(Number(text)).replace(/[\u00a0\u202f]/g, ' ')
+  return special(
+    `Na${text.replace('.', '')}${currency.toLowerCase()}`, both(format), { fr: 'Montant', en: 'Amount' },
+    { type: 'decimal', text, unit: CURRENCIES[currency].unit },
+  )
+}
+
+/** Rounded to about ten metres, so that the same place gives the same node. */
+export function placeNode(latitude: number, longitude: number): SpecialNode {
+  const [lat, lon] = [latitude, longitude].map((n) => (Math.round(n * 1e4) / 1e4).toFixed(4))
+  const digits = (n: number, shift: number) => pad(Math.round((n + shift) * 1e4), 7)
+  return special(
+    `Ng${digits(Number(lat), 90)}${digits(Number(lon), 180)}`, both(() => `${lat}, ${lon}`),
+    { fr: 'Position GPS', en: 'GPS position' }, { type: 'point', text: `POINT(${lon} ${lat})` },
+  )
+}
