@@ -1,7 +1,7 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  CalendarArrowDown, Table2, UsersRound, type LucideIcon,
+  CalendarArrowDown, ScanText, Table2, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
 import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
@@ -99,6 +99,7 @@ export const ACTIONS: Action[] = [
   { id: 'pushHere', label: 'action.pushHere', category: 'stack', icon: MapPin, run: () => void pushHere() },
   { id: 'pushValue', label: 'action.pushValue', category: 'stack', icon: Coins, run: () => useStore.setState({ sheet: 'value' }) },
 
+  { id: 'importDocument', label: 'action.importDocument', category: 'template', icon: ScanText, run: () => useStore.setState({ sheet: 'import' }) },
   { id: 'templates', label: 'action.templates', category: 'template', icon: LayoutTemplate, run: () => useStore.setState({ sheet: 'templates' }) },
   { id: 'fillSlots', label: 'action.fillSlots', category: 'template', icon: ListChecks, run: () => openSlots(), enabled: () => state().items.some(slotOf) },
   { id: 'saveTemplate', label: 'action.saveTemplate', category: 'template', icon: BookmarkPlus, run: () => useStore.setState({ sheet: 'saveTemplate' }), enabled: () => state().items.length > 0 && state().status === 'online' },

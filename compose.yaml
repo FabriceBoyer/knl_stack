@@ -13,6 +13,14 @@ services:
     build: .
     ports:
       - "${KNL_BIND:-127.0.0.1}:${KNL_WEB_PORT:-9051}:80"
+    # Import of documents; without these, the rest works as usual. To be set in ".env".
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OWNCLOUD_URL: ${OWNCLOUD_URL:-https://owncloud.tail100e32.ts.net}
+      OWNCLOUD_USER: ${OWNCLOUD_USER:-}
+      OWNCLOUD_PASSWORD: ${OWNCLOUD_PASSWORD:-}
+      OWNCLOUD_FOLDER: ${OWNCLOUD_FOLDER:-knl}
+      KNL_APP_ORIGIN: ${KNL_APP_ORIGIN:-https://fabriceboyer.github.io}
     depends_on:
       - graph
     restart: unless-stopped

@@ -61,6 +61,10 @@ const textQuads = (s: string, t: NodeText): Quad[] => [
   ...(t.auto === false ? [{ s, p: 'knl:autoDescription', o: literal('false', 'xsd:boolean') }] : []),
 ]
 
+const fileQuads = (s: string, file: NodeText['file']): Quad[] => (file ? [
+  { s, p: 'knl:file', o: literal(file.path) }, { s, p: 'schema:encodingFormat', o: literal(file.type) },
+] : [])
+
 const DATATYPES: Record<ValueType, string> = {
   date: 'xsd:date', time: 'xsd:time', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral', duration: 'xsd:dayTimeDuration',
 }
@@ -106,6 +110,7 @@ export async function buildChanges(
           { s, p: 'rdf:type', o: isProperty(step.node) ? 'knl:Property' : 'knl:Node' },
           ...textQuads(s, step.text),
           ...valueQuads(s, step.text.value),
+          ...fileQuads(s, step.text.file),
           { s, p: 'schema:dateCreated', o: at },
         )
         break

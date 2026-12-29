@@ -1,0 +1,116 @@
+# Who may use the relay below: the published application, a page of this very server, or a plain link.
+map $http_origin $relay_cors {
+  default "";
+  "${RELAY_APP_ORIGIN}" $http_origin;
+}
+map "$http_origin|$http_host" $relay_same {
+  default "";
+  "~^\|" 1;
+  "~^https?://([^|]+)\|\1$" 1;
+}
+map "$relay_cors$relay_same" $relay_refused {
+  default "";
+  "" 1;
+}
+
+server {
+  listen 80;
+  root /usr/share/nginx/html;
+  # Docker's DNS, resolved per request: the site starts even if the graph server is down.
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  gzip on;
+  gzip_types text/css application/javascript application/manifest+json image/svg+xml;
+
+  location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+  location = /manifest.webmanifest {
+    default_type application/manifest+json;
+  }
+  location / {
+    add_header Cache-Control "no-cache";
+    try_files $uri $uri/ =404;
+  }
+  # The graph server under the same origin, so a single HTTPS tunnel is enough (server address: "/db").
+  location /db/ {
+    set $graph graph:7878;
+    rewrite ^/db/(.*)$ /$1 break;
+    proxy_pass http://$graph;
+    client_max_body_size 50m;
+  }
+
+  # Relay for imported documents: the API key and the ownCloud password stay on this server.
+  location /relay/ {
+    client_max_body_size 50m;
+    add_header Access-Control-Allow-Origin $relay_cors always;
+    add_header Access-Control-Allow-Methods "GET, POST, PUT, MKCOL, OPTIONS" always;
+    add_header Access-Control-Allow-Headers $http_access_control_request_headers always;
+    add_header Access-Control-Allow-Private-Network true always;
+    add_header Access-Control-Max-Age 600 always;
+    add_header Vary Origin always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Cache-Control "private, no-store" always;
+    if ($relay_refused) { return 403; }
+    if ($request_method = OPTIONS) { return 204; }
+
+    proxy_ssl_server_name on;
+    proxy_ssl_verify on;
+    proxy_ssl_verify_depth 4;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+    proxy_http_version 1.1;
+    # A browser must not ask for the ownCloud password when it is wrong here.
+    proxy_hide_header WWW-Authenticate;
+    proxy_hide_header Set-Cookie;
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Content-Disposition;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Vary;
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+
+    location = /relay/status {
+      if ($relay_refused) { return 403; }
+      if ($request_method = OPTIONS) { return 204; }
+      default_type application/json;
+      return 200 '{"claude":${RELAY_CLAUDE},"files":${RELAY_FILES}}';
+    }
+    location = /relay/claude/v1/messages {
+      if ($relay_refused) { return 403; }
+      if ($request_method = OPTIONS) { return 204; }
+      set $on ${RELAY_CLAUDE};
+      if ($on = false) { return 503; }
+      set $claude "${RELAY_CLAUDE_URL}";
+      # Cookies and origins of the page mean nothing to the service behind.
+      proxy_set_header Cookie "";
+      proxy_set_header Origin "";
+      proxy_set_header Referer "";
+      proxy_set_header Authorization "";
+      proxy_set_header x-api-key "${RELAY_CLAUDE_KEY}";
+      proxy_buffering off;
+      proxy_read_timeout 600s;
+      rewrite ^/relay/claude(/.*)$ $1 break;
+      proxy_pass $claude;
+    }
+    # Folders to create, and documents only: nothing a browser would run.
+    location ~* ^/relay/files/([\w-]+/)*([\w.-]+\.(pdf|jpe?g|png|webp|gif))?$ {
+      if ($relay_refused) { return 403; }
+      if ($request_method = OPTIONS) { return 204; }
+      if ($request_method !~ ^(GET|HEAD|PUT|MKCOL)$) { return 405; }
+      set $on ${RELAY_FILES};
+      if ($on = false) { return 503; }
+      set $files "${RELAY_FILES_URL}";
+      # Cookies and origins of the page mean nothing to the service behind.
+      proxy_set_header Cookie "";
+      proxy_set_header Origin "";
+      proxy_set_header Referer "";
+      proxy_set_header Authorization "Basic ${RELAY_FILES_AUTH}";
+      proxy_set_header OCS-APIRequest true;
+      proxy_read_timeout 120s;
+      rewrite ^/relay/files/(.*)$ "${RELAY_FILES_PATH}/$1" break;
+      proxy_pass $files;
+    }
+  }
+}

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Sourced by the entrypoint of the nginx image: prepares the values that nginx.conf.template uses.
+
+# What could end a quoted string of the configuration has no place in a key or an address.
+clean() { printf %s "$1" | tr -d '"\\$;{} \n\r\t'; }
+
+RELAY_CLAUDE_URL=$(clean "${ANTHROPIC_BASE_URL:-https://api.anthropic.com}")
+RELAY_CLAUDE_KEY=$(clean "${ANTHROPIC_API_KEY:-}")
+RELAY_APP_ORIGIN=$(clean "${KNL_APP_ORIGIN:-https://fabriceboyer.github.io}")
+RELAY_CLAUDE=false
+[ -n "$RELAY_CLAUDE_KEY" ] && RELAY_CLAUDE=true
+
+url=$(clean "${OWNCLOUD_URL:-}")
+url=${url%/}
+rest=${url#*://}
+host=${rest%%/*}
+RELAY_FILES_URL="${url%%://*}://$host"
+RELAY_FILES_PATH="${rest#"$host"}/remote.php/webdav/$(clean "${OWNCLOUD_FOLDER:-knl}")"
+RELAY_FILES_AUTH=
+RELAY_FILES=false
+if [ -n "$url" ] && [ -n "${OWNCLOUD_USER:-}" ] && [ -n "${OWNCLOUD_PASSWORD:-}" ]; then
+  RELAY_FILES_AUTH=$(printf %s "$OWNCLOUD_USER:$OWNCLOUD_PASSWORD" | base64 | tr -d '\n')
+  RELAY_FILES=true
+fi
+export RELAY_CLAUDE_URL RELAY_CLAUDE_KEY RELAY_APP_ORIGIN RELAY_CLAUDE RELAY_FILES_URL RELAY_FILES_PATH RELAY_FILES_AUTH RELAY_FILES

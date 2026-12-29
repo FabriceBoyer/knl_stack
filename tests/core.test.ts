@@ -11,6 +11,7 @@ import { expectsOperation, expectsProperty, parseStack, type OpName, type StackI
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, dueReminders, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
+import { checkReading, documentItems, filePath, nameKey, namesIn, READING_SCHEMA, type Reading } from '../src/core/document'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
 import { readPerson } from '../src/core/people'
 import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode } from '../src/core/special'
@@ -618,6 +619,73 @@ describe('table', () => {
     expect(runs(rows, 'p')).toEqual([1, 2, 0, 1, 1])
     expect(runs(rows, 'added')).toEqual([1, 1, 1, 1, 1])
     expect(toCsv(rows.slice(0, 1), nameOf, ['a'])).toMatch(/^a\r\nBob,description,"Ami, ""vieux""",Nbob,description,,\d{4}-/)
+  })
+})
+
+describe('documents', () => {
+  const file = { path: '2026/a.pdf', type: 'application/pdf' }
+  const doc = 'Nf0123456789abcdef01234567'
+  const reading: Reading = checkReading({
+    kind: 'invoice', title: 'Facture EDF', details: 'N° 42.', warnings: ['Total flou', 3],
+    facts: [
+      { name: 'date', value: '2026-12-12', uncertain: false }, { name: 'issuer', value: 'EDF', uncertain: false }, { name: 'issuer', value: 'edf', uncertain: false },
+      { name: 'recipient', value: 'M. BOYER Fabrice', uncertain: true }, { name: 'amount', value: '80 PLN', uncertain: false }, { name: 'nonsense', value: 'x' }, 'junk',
+    ],
+    subjects: [
+      { kind: 'payment', name: 'Payer EDF', details: '', facts: [{ name: 'amount', value: '123.45 EUR', uncertain: false }, { name: 'dueDate', value: '2027-01-05', uncertain: false }, { name: 'issuer', value: 'EDF' }] },
+      { kind: 'treatment', name: '', facts: [] },
+    ],
+  })
+  it('keeps only what has the expected form', () => {
+    expect(reading.facts).toHaveLength(5)
+    expect(reading.subjects).toHaveLength(1)
+    expect(reading.warnings).toEqual(['Total flou'])
+    expect(() => checkReading('no')).toThrow()
+    expect(checkReading({ kind: 'toString', facts: [{ name: 'constructor', value: 'x' }] })).toMatchObject({ kind: 'other', facts: [] })
+    expect(nameKey('Dr BOYER Fabrice')).toBe(nameKey('Fabrice Boyer'))
+    expect(namesIn(reading)).toEqual(new Map([['EDF', true], ['edf', true], ['M. BOYER Fabrice', false]]))
+    // Every object of the schema must be closed and complete.
+    const closed = (v: unknown): boolean => {
+      if (typeof v !== 'object' || v === null) return true
+      const { type, properties, required, additionalProperties } = v as Record<string, unknown>
+      return Object.values(v).every(closed) && (type !== 'object' || (additionalProperties === false && String(required) === String(Object.keys(properties as object))))
+    }
+    expect(closed(READING_SCHEMA)).toBe(true)
+  })
+  it('becomes a stack justified by the document, with its file', async () => {
+    const items = documentItems(reading, doc, file, (name) => (nameKey(name) === 'edf' ? { entity: 'Q42' } : undefined), 'fr')
+    await apply(...items)
+    const about = await repo.statementsAbout(doc)
+    const links = about.filter((x) => x.s === doc).map((x) => `${x.p} ${x.o}`).sort()
+    const person = about.find((x) => x.p === 'P1817')!.o
+    expect(links).toEqual([`P1817 ${person}`, 'P31 Q190581', 'P585 Nd20261212', 'Rissuer Q42'])
+    const payment = about.find((x) => x.p === 'P1343')!.s
+    const task = (await repo.statementsAbout(payment)).filter((x) => x.s === payment)
+    expect(task.filter((x) => x.justifications.includes(doc)).map((x) => `${x.p} ${x.o}`).sort()).toEqual(['Ramount Na12345eur', 'Rduedate Nd20270105', 'Rissuer Q42'])
+    const [summary] = await repo.summaries([doc])
+    expect(summary).toMatchObject({ file, labels: { fr: 'Facture EDF' }, descriptions: { fr: 'N° 42. Montant : 80 PLN.' } })
+    await apply(e(doc), op('deleteNode'))
+    expect(await repo.summaries([doc])).toEqual([])
+    expect((await repo.client.select('SELECT * { ?s <urn:knl:ontology:file> ?o }'))).toEqual([])
+  })
+  it('can be corrected or emptied field by field', () => {
+    let items = documentItems(reading, doc, file, () => undefined, 'fr')
+    const keyOf = (id: string) => items.flatMap((i) => (i.kind === 'entity' && i.entity === id && i.slot ? [i.slot.key] : []))[0]
+    // The issuer is asked once for both subjects.
+    const issuers = items.filter((i) => i.kind === 'entity' && i.draft?.label === 'EDF')
+    expect(new Set(issuers.map((i) => slotOf(i)!.key)).size).toBe(1)
+    items = fillSlot(items, slotOf(issuers[0])!.key)
+    items = fillSlot(items, keyOf('Nd20270105')!)
+    const { steps, error } = parseStack(items)
+    expect(error).toBeUndefined()
+    const p = steps.flatMap((x) => (x.type === 'addLink' ? [x.triple.p] : []))
+    expect(p).not.toContain('Rissuer')
+    expect(p).not.toContain('Rduedate')
+    expect(p).toContain('Ramount')
+  })
+  it('names files safely', () => {
+    expect(filePath('Facture n° 42 / Été', '2026-12-12', 'abcdef0123', 'pdf')).toBe('2026/2026-12-12-facture-n-42-ete-abcdef01.pdf')
+    expect(filePath('../..', 'x', 'abcdef0123', 'jpg', new Date('2026-05-04T12:00Z'))).toBe('2026/2026-05-04-document-abcdef01.jpg')
   })
 })
 

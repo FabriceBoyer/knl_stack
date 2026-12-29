@@ -1,5 +1,5 @@
-import { LayoutTemplate, ListPlus, MapPin, Plus, Search, Trash2, UserRound, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { LayoutTemplate, ListPlus, MapPin, Plus, ScanText, Search, Trash2, UserRound, X } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { isProperty, newEntityId, pickText, type EntityId } from '../core/model'
 import { amountNode, CURRENCIES, dateNode, dateTimeNode, me, REMINDERS, reminderNode, timeNode, toDateInput, toDateTimeInput, toTimeInput, type Currency, type SpecialNode } from '../core/special'
 import type { NodeText, Slot, StackItem } from '../core/stack'
@@ -38,6 +38,7 @@ export function TemplatesSheet() {
   return (
     <Sheet title={t('action.templates')}>
       <div className="sheet-scroll">
+        <button className="button" data-tone="template" onClick={() => useStore.setState({ sheet: 'import' })}><ScanText />{t('action.importDocument')}</button>
         {saved.length > 0 && <><h3>{t('template.mine')}</h3><ul className="template-list">{saved.map((x) => row(x, true))}</ul></>}
         <h3>{t('template.builtIn')}</h3>
         <ul className="template-list">{BUILT_IN.map((x) => row(x, false))}</ul>
@@ -69,7 +70,7 @@ function TextField({ slot, value, focus, labelId }: FieldProps & { labelId: stri
   const t = useT()
   const lang = useLang()
   const update = (label: string, description: string, auto = shownAuto) =>
-    fill(slot.key, label.trim() ? { entity: value?.entity ?? newEntityId('node'), draft: { label, description, lang, ...(!auto && { auto: false as const }) } } : undefined, `text/${slot.key}`)
+    fill(slot.key, label.trim() ? { entity: slot.node ?? value?.entity ?? newEntityId('node'), draft: { label, description, lang, ...(slot.file && { file: slot.file }), ...(!auto && { auto: false as const }) } } : undefined, `text/${slot.key}`)
   const [pendingAuto, setPendingAuto] = useState(true)
   const shownAuto = value?.draft ? value.draft.auto !== false : pendingAuto
   // A description typed before the name waits here until there is a node to hold it.
@@ -215,7 +216,7 @@ function EntityField({ slot, value, focus, labelId }: FieldProps & { labelId: st
     <>
       {(!property || slot.options) && (
         <div className="chips">
-          {slot.options?.map((id) => <button key={id} className="chip" onClick={() => pick({ entity: id })}><Label id={id} /></button>)}
+          {(slot.options ?? slot.suggestions)?.map((id) => <button key={id} className="chip" onClick={() => pick({ entity: id })}><Label id={id} /></button>)}
           {!property && !slot.options && (
             <>
               <button className="chip" onClick={() => void pickSpecial(me())}><UserRound />{t('slots.me')}</button>
@@ -266,7 +267,7 @@ function Field(props: FieldProps) {
   const Input = slot.type === 'new' ? TextField : slot.type === 'amount' ? AmountField : slot.type === 'reminder' ? ReminderField : slot.type === 'time' ? TimeField : slot.type === 'entity' || slot.type === 'property' ? EntityField : DateField
   return (
     <div className="field">
-      <span className="field-label" id={labelId}>{pickText(slot.name, lang)}{slot.optional && <small>{t('slot.optional')}</small>}</span>
+      <span className="field-label" id={labelId}>{pickText(slot.name, lang)}{slot.optional && <small>{t('slot.optional')}</small>}{slot.uncertain && <small className="uncertain">{t('import.uncertain')}</small>}</span>
       <Input {...props} labelId={labelId} />
       {repeatable && <button className="chip" onClick={() => addValue(slot.key)}><Plus />{t('slots.addAnother')}</button>}
     </div>
@@ -278,6 +279,7 @@ const isLastOfFamily = (items: StackItem[], key: string) =>
 
 export function SlotsSheet() {
   const t = useT()
+  const lang = useLang()
   const { items, slotFocus } = useStore()
   const fields = new Map<string, { slot: Slot; value: Filled }>()
   for (const i of items) {
@@ -289,7 +291,15 @@ export function SlotsSheet() {
   return (
     <Sheet title={t('slots.title')} className="slots">
       <div className="sheet-scroll fields">
-        {[...fields].map(([key, f]) => <Field key={key} {...f} focus={key === first} />)}
+        {[...fields].map(([key, f], i, all) => {
+          const group = pickText(f.slot.group, lang)
+          return (
+            <Fragment key={key}>
+              {group && group !== pickText(all[i - 1]?.[1].slot.group, lang) && <h3>{group}</h3>}
+              <Field {...f} focus={key === first} />
+            </Fragment>
+          )
+        })}
         {!fields.size && <p className="muted">{t('slots.none')}</p>}
       </div>
       <SlotStatus />

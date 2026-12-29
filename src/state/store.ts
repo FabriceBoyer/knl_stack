@@ -19,7 +19,7 @@ import { applyAppearance, loadSettings, resolveLang, storeSettings, VIEWS, type 
 export const PANELS = ['search', 'selection', 'stack', 'history', 'views', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack' | 'applied'
-export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate'
+export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate' | 'import'
 
 /** One undoable step. `changes` is set when the stack was applied to the graph. */
 interface Edit {
@@ -171,8 +171,8 @@ async function flushSummaries() {
 export function rememberDrafts(items: StackItem[]) {
   const drafts = items.flatMap((i) => {
     if (i.kind !== 'entity' || !i.draft) return []
-    const { label, description, lang, labels, descriptions, auto } = i.draft
-    return [{ id: i.entity, auto, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
+    const { label, description, lang, labels, descriptions, auto, file } = i.draft
+    return [{ id: i.entity, auto, file, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
   })
   if (drafts.length) {
     drafts.forEach((d) => requested.add(d.id))
@@ -505,6 +505,14 @@ export async function applyTemplate(template: Template, at = new Date(), values:
   replaceItems([...get().items, ...added])
   show('stack')
   if (added.some((i) => i.kind === 'slot' || (i.kind === 'entity' && i.slot))) openSlots()
+}
+/** Adds sentences prepared elsewhere, such as from a document, and opens the form to check them. */
+export async function pushPrepared(items: StackItem[]) {
+  const added = await settle(items)
+  rememberDrafts(added)
+  replaceItems([...get().items, ...added])
+  show('stack')
+  openSlots()
 }
 export const openSlots = (key: string | null = null) => set({ sheet: 'slots', slotFocus: key })
 

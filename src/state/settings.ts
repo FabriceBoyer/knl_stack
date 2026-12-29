@@ -10,6 +10,8 @@ export type View = (typeof VIEWS)[number]
 
 export interface Settings {
   server: string
+  /** Address of the relay for documents; empty when it is found from the other addresses. */
+  relay: string
   api: string
   sparql: string
   lang: 'auto' | Lang
@@ -22,6 +24,7 @@ export interface Settings {
 }
 export const DEFAULTS: Settings = {
   server: 'https://oxigraph.tail100e32.ts.net/',
+  relay: '',
   api: 'https://www.wikidata.org/w/api.php',
   sparql: 'https://query.wikidata.org/sparql',
   lang: 'auto',

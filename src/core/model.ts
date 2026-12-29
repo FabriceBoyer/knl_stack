@@ -15,6 +15,8 @@ export interface Summary {
   links?: Link[]
   /** Set when the user wants their own words only. */
   auto?: false
+  /** Document kept outside the graph. */
+  file?: { path: string; type: string }
 }
 export interface Link {
   p: EntityId

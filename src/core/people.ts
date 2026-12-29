@@ -4,7 +4,7 @@ import { ME } from './special'
 
 const HUMAN = 'Q5'
 /** Links whose object is a person: the same properties as in the templates, then family and authorship. */
-export const TO_PERSON = ['P710', 'Rcreditor', 'Rdebtor', 'Rborrower', 'Rlender', 'Rrecommendedby', 'P50', 'P170', 'P22', 'P25', 'P26', 'P40', 'P3373']
+export const TO_PERSON = ['P710', 'Rcreditor', 'Rdebtor', 'Rborrower', 'Rlender', 'Rrecommendedby', 'Rpatient', 'Rprescriber', 'P1817', 'P50', 'P170', 'P22', 'P25', 'P26', 'P40', 'P3373']
 /** Links only a person has: job, employer, studies, birth, home, family, and where we met. */
 export const FROM_PERSON = ['Rmetat', 'P106', 'P108', 'P69', 'P569', 'P19', 'P551', 'P22', 'P25', 'P26', 'P40', 'P3373']
 const AUTHOR = ['P50', 'P170']

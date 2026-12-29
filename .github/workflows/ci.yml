@@ -39,6 +39,8 @@ jobs:
           curl -sf --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:9051/
           curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://localhost:9051/db/update \
             -H 'Content-Type: application/sparql-update' -d 'INSERT DATA { <urn:a> <urn:b> "ok" }'
+          curl -sf http://localhost:9051/relay/status | grep '{"claude":false,"files":false}'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://example.org' http://localhost:9051/relay/status)" = 403
           docker compose restart graph
           curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://localhost:9050/query \
             -H 'Content-Type: application/sparql-query' -H 'Accept: application/sparql-results+json' \

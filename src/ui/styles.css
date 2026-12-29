@@ -39,6 +39,7 @@ button:disabled { cursor: default; opacity: 0.4; }
 :focus-visible { outline: 2px solid var(--view); outline-offset: 2px; }
 ul, ol { list-style: none; padding: 0; }
 a { color: var(--view); overflow-wrap: anywhere; }
+a.button { color: inherit; text-decoration: none; }
 h2 { font-size: 1.3rem; font-weight: 650; line-height: 1.2; }
 h3 { font-size: 1rem; font-weight: 650; }
 h4 { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
@@ -85,6 +86,7 @@ small, .muted { color: var(--muted); font-size: 0.85rem; }
 .button { min-height: 48px; width: 100%; padding: 0 16px; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; background: color-mix(in srgb, var(--tone) 13%, var(--surface)); }
 .button svg { color: var(--tone); }
 .button[data-primary] { background: var(--view); color: var(--bg); }
+.button[data-primary] svg { color: inherit; }
 .icon-button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--tone); }
 .icon-button[aria-pressed='true'] { color: var(--stackable); }
 .icon-button[aria-pressed='true'] svg { fill: currentColor; }
@@ -441,3 +443,21 @@ label.check span { display: grid; }
 .cell-name { display: flex; align-items: center; gap: 8px; }
 .cell-name strong { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .cell-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------- Document import ---------- */
+.import .sheet-body { gap: 12px; }
+.import header { margin-bottom: -4px; }
+.file-button { position: relative; overflow: hidden; }
+.file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-button:focus-within { outline: 3px solid var(--view); outline-offset: 2px; }
+.reading { display: grid; gap: 12px; align-content: start; }
+.reading section { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--surface); }
+.reading section[data-off] > :not(label) { display: none; }
+.reading h3 { margin: 0; }
+.reading h4 { margin: 4px 0 -4px; }
+.reading dl { display: grid; gap: 4px; margin: 0; }
+.reading .notice { display: flex; gap: 10px; }
+.reading .notice svg { flex: none; }
+.uncertain { margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--template) 18%, var(--surface)); color: var(--template); font-weight: 600; }
+.fields > h3 { margin: 10px 0 -6px; padding-top: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.fields > h3:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

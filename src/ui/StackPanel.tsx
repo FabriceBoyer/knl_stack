@@ -2,7 +2,7 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, us
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, LayoutTemplate, ListChecks, SquareDashed, X } from 'lucide-react'
+import { GripVertical, LayoutTemplate, ListChecks, ScanText, SquareDashed, X } from 'lucide-react'
 import { useState } from 'react'
 import { isProperty, pickText } from '../core/model'
 import { entitiesOf, expectsOperation, type StackError, type StackItem, type Step } from '../core/stack'
@@ -197,6 +197,7 @@ export function StackPanel() {
             <h3>{t('stack.empty')}</h3>
             <p className="muted">{t('stack.emptyHint')}</p>
             <button className="button" data-tone="template" onClick={action('templates').run}><LayoutTemplate />{t('action.templates')}</button>
+            <button className="button" data-tone="template" onClick={action('importDocument').run}><ScanText />{t('action.importDocument')}</button>
           </div>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>

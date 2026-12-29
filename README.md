@@ -23,6 +23,7 @@ Variables facultatives, dans un fichier `.env` :
 | --- | --- | --- |
 | `KNL_WEB_PORT` | `9051` | Port de l'interface |
 | `KNL_GRAPH_PORT` | `9050` | Port du graphe |
+| `ANTHROPIC_API_KEY`, `OWNCLOUD_…` | | [Import de documents](#importer-un-document) |
 | `KNL_BIND` | `127.0.0.1` | Interface réseau ; `0.0.0.0` ouvre l'accès à tout le réseau local |
 
 ## Utiliser depuis le téléphone (HTTPS)
@@ -76,6 +77,41 @@ Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utilise
 « Partir d'un modèle » ajoute des éléments à la pile et ouvre un formulaire avec les champs à compléter. Rien n'est écrit dans le graphe : tu relis la pile, puis tu l'appliques toi-même. Un champ facultatif laissé vide est ignoré. Modèles fournis : rendez-vous simple ou détaillé, note de journal, argent qu'on me doit, emprunt, idée, activité faite, tâche, personne rencontrée, dépense, chose à voir ou lire, lieu à retenir.
 
 **Enregistrer la pile comme modèle** garde ta pile sous un nom, dans le graphe. Coche les éléments à redemander à chaque fois ; les autres restent fixes. Réutiliser un nom remplace le modèle ; la corbeille le supprime.
+
+### Importer un document
+
+**Importer un document** (menu Actions, Modèles ou pile vide) accepte un PDF ou une photo, 25 Mo au plus.
+
+1. Choisis le fichier. Un fichier déjà importé est reconnu à son contenu, même renommé.
+2. **Faire lire par Claude** envoie le document entier à Anthropic, via ton serveur. **Remplir à la main** saute cette étape.
+3. Vérifie le résultat, décoche les sujets inutiles, puis **Ranger et empiler** : le fichier est copié dans ownCloud et la pile est préparée.
+4. Corrige les champs du formulaire ; ceux dont Claude doute portent « à vérifier ». Vider un champ facultatif retire son lien.
+5. **Appliquer** écrit dans le graphe, comme pour toute pile.
+
+Le document devient un nœud (facture, ordonnance, contrat…) et chaque sujet qui en découle (paiement, rendez-vous, traitement…) un autre, dont les liens sont justifiés par le document. Une personne ou un organisme déjà présent dans ton graphe sous le même nom est réutilisé ; sinon un organisme, un lieu ou un médicament est cherché sur Wikidata. Le bouton « Ouvrir le document » de la sélection ouvre l'original.
+
+Supprimer le nœud ne supprime pas le fichier dans ownCloud. Un fichier rangé dont la pile n'est jamais appliquée y reste aussi.
+
+**Configuration**, sur la machine qui fait tourner Docker :
+
+```bash
+cp .env.example .env
+```
+
+Renseigne dans `.env` :
+
+- `OWNCLOUD_USER` et `OWNCLOUD_PASSWORD` : de préférence un compte dédié, sinon un mot de passe d'application (ownCloud → Paramètres → Sécurité) ;
+- `ANTHROPIC_API_KEY` : clé créée sur [platform.claude.com](https://platform.claude.com), facultative et payante à l'usage. Fixe-lui une limite de dépense.
+
+```bash
+docker compose up -d --build
+```
+
+Depuis GitHub Pages, indique ensuite l'adresse HTTPS du conteneur web dans **Réglages → Relais pour les documents**. **Vérifier la connexion** teste l'ensemble. Si l'interface vient du conteneur lui-même, il n'y a rien à saisir.
+
+Le conteneur doit pouvoir joindre ownCloud : si son adresse `ts.net` n'est pas résolue depuis Docker, active MagicDNS sur la machine hôte, ou donne une autre adresse dans `OWNCLOUD_URL`.
+
+> **Sécurité.** Clé et mot de passe restent dans le conteneur, qui les ajoute aux requêtes. Mais quiconque atteint le conteneur peut lire les documents dont il connaît l'adresse, en ajouter et consommer la clé : garde-le privé, comme le graphe. Les autres sites web sont refusés ; `KNL_APP_ORIGIN` désigne le seul site extérieur autorisé.
 
 ### Réutiliser une pile appliquée
 
@@ -182,6 +218,8 @@ Les liens suivent la forme de Wikidata : un triplet direct, facile à interroger
     prov:wasDerivedFrom <urn:knl:reference:s1-Nmail> .
 <urn:knl:reference:s1-Nmail> a wikibase:Reference ; pr:P248 <urn:knl:entity:Nmail> .
 ```
+
+Un document importé porte `knl:file` (chemin dans le dossier ownCloud) et `schema:encodingFormat` ; son identifiant `Nf…` vient de l'empreinte SHA-256 du fichier.
 
 Les nœuds spéciaux portent en plus une valeur typée (`rdf:value` : `xsd:date`, `xsd:dateTime`, `xsd:decimal` avec `knl:unit`, ou `geo:wktLiteral`), utilisable dans des filtres SPARQL. Quand Wikidata n'a pas la propriété voulue (créancier, débiteur, montant, échéance…), les modèles créent une propriété personnelle.
 

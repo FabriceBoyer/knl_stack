@@ -11,6 +11,13 @@ export interface NodeText {
   auto?: false
   /** Machine-readable value of a date, an amount or a position. */
   value?: { type: ValueType; text: string; unit?: EntityId }
+  /** The document that the node stands for. */
+  file?: StoredFile
+}
+/** A file kept outside the graph, by its path in the documents folder. */
+export interface StoredFile {
+  path: string
+  type: string
 }
 export type ValueType = 'date' | 'time' | 'dateTime' | 'decimal' | 'point' | 'duration'
 
@@ -31,6 +38,15 @@ export interface Slot {
   prefill?: Texts
   /** Usual choices, one tap away. */
   options?: EntityId[]
+  /** Other possible answers, offered when changing a value filled in advance. */
+  suggestions?: EntityId[]
+  /** Title of the part of the form it belongs to. */
+  group?: Texts
+  /** The value filled in advance needs a check. */
+  uncertain?: boolean
+  /** Fixed id and file of the new node, kept while its name is typed again. */
+  node?: EntityId
+  file?: StoredFile
 }
 export type OpName =
   | 'addLink' | 'removeLink' | 'addJustification' | 'addFavorite' | 'removeFavorite' | 'editNode' | 'deleteNode'

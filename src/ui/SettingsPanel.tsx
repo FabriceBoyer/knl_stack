@@ -1,9 +1,10 @@
-import { Bell, CalendarArrowDown, Check, Download, RotateCw, Trash2 } from 'lucide-react'
+import { Bell, CalendarArrowDown, Check, Download, RotateCw, ScanText, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
+import { checkFiles, relayStatus } from '../state/importer'
 import { DEFAULTS, PALETTES } from '../state/settings'
 import { askNotifications, exportCalendar, notificationPermission, testNotification } from '../state/reminders'
-import { clearHistory, exportGraph, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
+import { clearHistory, exportGraph, messageOf, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
 import { useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
 
@@ -12,12 +13,37 @@ const isMixedContent = (server: string) => {
   return location.protocol === 'https:' && /^http:\/\/(?!localhost|127\.|\[::1\])/i.test(url)
 }
 
+/** Says whether documents can be stored and read, by really asking. */
+function RelaySection() {
+  const t = useT()
+  const [report, setReport] = useState<{ ok: boolean; lines: string[] } | 'checking'>()
+  const check = async () => {
+    setReport('checking')
+    const status = await relayStatus()
+    if (!status) return setReport({ ok: false, lines: [t('import.noRelay')] })
+    const files = status.files ? await checkFiles().then(() => '', messageOf) : undefined
+    setReport({
+      ok: status.claude && files === '',
+      lines: [files === undefined ? t('import.noFiles') : files ? t('import.failed', files) : t('import.filesOk'), t(status.claude ? 'import.claudeOk' : 'import.noClaude')],
+    })
+  }
+  return (
+    <section>
+      <h3>{t('import.title')}</h3>
+      {report && report !== 'checking' && <div className="notice" role="status" data-tone={report.ok ? 'ok' : 'error'}>{report.lines.map((l) => <p key={l}>{l}</p>)}</div>}
+      <button className="button" disabled={report === 'checking'} onClick={() => void check()}><ScanText />{t('import.check')}</button>
+      <small>{t('import.checkRelayHint')}</small>
+    </section>
+  )
+}
+
 export function SettingsPanel() {
   const t = useT()
   const lang = useLang()
   const { settings, status, statusError, summaries } = useStore()
   const [server, setServer] = useState(settings.server)
   const [permission, setPermission] = useState(notificationPermission)
+  const [relay, setRelay] = useState(settings.relay)
   const [api, setApi] = useState(settings.api)
   const [sparql, setSparql] = useState(settings.sparql)
   const [count, setCount] = useState(0)
@@ -25,7 +51,7 @@ export function SettingsPanel() {
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const patch = { server: server.trim() || DEFAULTS.server, api: api.trim() || DEFAULTS.api, sparql: sparql.trim() || DEFAULTS.sparql }
+    const patch = { relay: relay.trim(), server: server.trim() || DEFAULTS.server, api: api.trim() || DEFAULTS.api, sparql: sparql.trim() || DEFAULTS.sparql }
     setServer(patch.server)
     setApi(patch.api)
     setSparql(patch.sparql)
@@ -44,6 +70,10 @@ export function SettingsPanel() {
           {status === 'offline' ? t('settings.offline', statusError) : t(`settings.${status}`)}
         </p>
         {isMixedContent(server) && <p className="notice" data-tone="error">{t('settings.mixed')}</p>}
+        <label>{t('settings.relay')}
+          <input value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://…ts.net" />
+          <small>{t('settings.relayHint')}</small>
+        </label>
         <label>{t('settings.api')}
           <input value={api} onChange={(e) => setApi(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} />
         </label>
@@ -73,6 +103,7 @@ export function SettingsPanel() {
           ))}
         </div>
       </section>
+      <RelaySection />
       <section>
         <h3>{t('reminders.title')}</h3>
         <p className="notice" data-tone={permission === 'granted' ? 'ok' : undefined}>{t(`reminders.${permission}`)}</p>
