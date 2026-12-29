@@ -92,6 +92,42 @@ Fact values:
 
 Never guess: leave out what is absent, and set uncertain to true when a value is hard to read or ambiguous. Use warnings for what the owner should check, such as an unreadable part or totals that disagree; otherwise leave it empty.`
 
+/** Longest text put in a request to copy. */
+const MOST_TEXT = 60_000
+
+/**
+ * The same request as a message for any conversation with Claude, without a key: the answer
+ * is copied back. Without text, as for a photo, the file itself has to be attached there.
+ */
+export function readingRequest(lang: Lang, text: string, known: { label: string; description: string }[]): string {
+  const names = (o: object) => Object.keys(o).join(' | ')
+  const facts = '[{"name": FACT, "value": "…", "uncertain": false}]'
+  return `${readingPrompt(lang)}
+${known.length ? `
+Entries already in the owner's graph. When the document speaks of one of them, write its name exactly as here. Otherwise ignore this list: it says nothing about the document.
+${known.map((k) => `- ${k.label}${k.description ? ` (${k.description.slice(0, 80)})` : ''}`).join('\n')}
+` : ''}
+Answer with a single JSON code block and nothing else, in this form:
+{
+  "kind": KIND, "title": "…", "details": "…", "facts": ${facts},
+  "subjects": [{"kind": SUBJECT, "name": "…", "details": "…", "facts": ${facts}}],
+  "warnings": ["…"]
+}
+KIND is one of: ${names(DOCUMENT_KINDS)}
+SUBJECT is one of: ${names(SUBJECT_KINDS)}
+FACT is one of: ${names(FACTS)}
+
+${text ? `<document>\n${text.slice(0, MOST_TEXT)}\n</document>` : 'The document is attached to this message.'}`
+}
+
+/** Finds the answer in what was pasted, whatever surrounds it. */
+export function parseAnswer(pasted: string): Reading {
+  const json = pasted.slice(pasted.indexOf('{'), pasted.lastIndexOf('}') + 1)
+  const reading = checkReading(JSON.parse(json))
+  if (!reading.title) throw new Error('No title')
+  return reading
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 const string = (v: unknown, most = 2000) => (typeof v === 'string' ? v.trim().slice(0, most) : '')
 const has = <T extends object>(o: T, k: unknown): k is keyof T => typeof k === 'string' && Object.hasOwn(o, k)

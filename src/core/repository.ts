@@ -227,6 +227,18 @@ export class Repository {
     return [...found.values()]
   }
 
+  /** Names of the user's own nodes, latest first, without dates, amounts and documents. */
+  async names(limit = 300): Promise<{ label: string; description: string }[]> {
+    const rows = await this.select(`SELECT ?e (SAMPLE(?l) AS ?label) (SAMPLE(?d) AS ?description) (MAX(?c) AS ?at) WHERE {
+      ?e a knl:Node ; rdfs:label ?l .
+      OPTIONAL { ?e schema:description ?d }
+      OPTIONAL { ?e schema:dateCreated ?c }
+      FILTER NOT EXISTS { ?e rdf:value ?v }
+      FILTER NOT EXISTS { ?e knl:file ?f }
+    } GROUP BY ?e ORDER BY DESC(?at) LIMIT ${limit}`)
+    return rows.flatMap((r) => (r.label ? [{ label: r.label.value, description: r.description?.value ?? '' }] : []))
+  }
+
   async search(text: string): Promise<EntityId[]> {
     const rows = await this.select(`SELECT DISTINCT ?e WHERE {
       ?e a ?type ; rdfs:label ?label .

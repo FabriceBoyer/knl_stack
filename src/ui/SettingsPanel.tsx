@@ -34,7 +34,7 @@ function ImportSection() {
     const access = await importAccess()
     const files = access.files ? await checkFiles().then(() => '', messageOf) : undefined
     setReport({
-      ok: access.claude && files === '',
+      ok: files === '',
       lines: [files === undefined ? t('import.noFiles') : files ? t('import.failed', files) : t('import.filesOk'), t(access.claude ? 'import.claudeOk' : 'import.noClaude')],
     })
   }
@@ -50,7 +50,7 @@ function ImportSection() {
     <form onSubmit={(e) => void save(e)}>
       <h3>{t('import.title')}</h3>
       <small>{t('import.keysHint')}</small>
-      <label>{t('import.claudeKey')}{input('claudeKey', { type: 'password', placeholder: 'sk-ant-…' })}</label>
+      <label>{t('import.claudeKey')}{input('claudeKey', { type: 'password', placeholder: 'sk-ant-…' })}<small>{t('import.claudeKeyHint')}</small></label>
       <label>{t('import.cloudUrl')}{input('cloudUrl', { inputMode: 'url' })}</label>
       <label>{t('import.cloudUser')}{input('cloudUser')}</label>
       <label>{t('import.cloudPassword')}{input('cloudPassword', { type: 'password' })}<small>{t('import.cloudPasswordHint')}</small></label>

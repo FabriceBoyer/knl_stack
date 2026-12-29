@@ -85,12 +85,17 @@ Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utilise
 **Importer un document** (menu Actions, Modèles ou pile vide) accepte un PDF ou une photo, 25 Mo au plus.
 
 1. Choisis le fichier. Un fichier déjà importé est reconnu à son contenu, même renommé.
-2. **Faire lire par Claude** envoie le document entier à Anthropic. **Remplir à la main** saute cette étape.
+2. Fais-le lire, au choix :
+   - **Passer par l'appli Claude, sans clé** : copie la demande préparée, colle-la dans une nouvelle conversation, puis rapporte la réponse avec **Coller la réponse**. Le texte du PDF est extrait sur l'appareil et inclus ; pour une photo ou un scan, joins le fichier à la conversation.
+   - **Faire lire par l'API Claude**, si une clé est configurée : sans copier-coller, mais payant à l'usage.
+   - **Remplir à la main** : rien n'est envoyé à Anthropic.
 3. Vérifie le résultat, décoche les sujets inutiles, puis **Ranger et empiler** : le fichier est copié dans ownCloud et la pile est préparée.
 4. Corrige les champs du formulaire ; ceux dont Claude doute portent « à vérifier ». Vider un champ facultatif retire son lien.
 5. **Appliquer** écrit dans le graphe, comme pour toute pile.
 
 Le document devient un nœud (facture, ordonnance, contrat…) et chaque sujet qui en découle (paiement, rendez-vous, traitement…) un autre, dont les liens sont justifiés par le document. Une personne ou un organisme déjà présent dans ton graphe sous le même nom est réutilisé ; sinon un organisme, un lieu ou un médicament est cherché sur Wikidata. Le bouton « Ouvrir le document » de la sélection ouvre l'original.
+
+La réponse attendue est un bloc JSON : `kind`, `title`, `details`, `facts` (`name`, `value`, `uncertain`), `subjects` (mêmes champs) et `warnings`. La demande copiée décrit ce format et les valeurs admises ; tout ce qui n'y correspond pas est ignoré. Elle peut aussi contenir les noms et descriptions des 300 derniers nœuds de ton graphe, pour que Claude reprenne les noms existants : décoche l'option pour ne pas les partager.
 
 Supprimer le nœud ne supprime pas le fichier dans ownCloud. Un fichier rangé dont la pile n'est jamais appliquée y reste aussi.
 
@@ -98,18 +103,30 @@ Supprimer le nœud ne supprime pas le fichier dans ownCloud. Un fichier rangé d
 
 **A. Dans l'application** (suffit pour GitHub Pages, sans Docker). Dans **Réglages → Import de documents**, saisis :
 
-- la **clé Claude**, créée sur [platform.claude.com](https://platform.claude.com) : facultative et payante à l'usage, avec de préférence une clé réservée à cette application et une limite de dépense ;
-- l'**utilisateur** ownCloud et un **mot de passe d'application** (ownCloud → Paramètres → Sécurité), de préférence d'un compte dédié.
+- l'**utilisateur** ownCloud et un **jeton ou mot de passe d'application** (voir ci-dessous), de préférence d'un compte dédié ;
+- la **clé API Claude**, seulement pour éviter le copier-coller : créée sur [platform.claude.com](https://platform.claude.com), payante à l'usage, avec de préférence une limite de dépense.
 
 « Enregistrer et vérifier » teste ownCloud. Ces accès restent dans le stockage local de ce navigateur, à saisir sur chaque appareil ; « Oublier les clés » les efface.
 
-ownCloud doit accepter les requêtes de la page. Sur ownCloud 10, ajoute l'adresse aux domaines CORS de ton compte (Paramètres → Sécurité), ou dans `config.php` :
+*ownCloud Infinite Scale (oCIS).* Active les jetons d'application et autorise la page, dans les variables d'environnement du service :
+
+```yaml
+OCIS_ADD_RUN_SERVICES: "auth-app"
+PROXY_ENABLE_APP_AUTH: "true"
+OCIS_CORS_ALLOW_ORIGINS: "https://ton-owncloud.example,https://fabriceboyer.github.io"
+```
+
+Relance le service, puis crée un jeton. Sans `--expiration`, il expire au bout de 72 h ; `8760h` fait un an.
+
+```bash
+docker compose exec ocis ocis auth-app create --user-name=UTILISATEUR --expiration=8760h
+```
+
+*ownCloud 10.* Crée le mot de passe d'application dans Paramètres → Sécurité, et ajoute l'adresse de la page aux domaines CORS au même endroit, ou dans `config.php` :
 
 ```php
 'cors.allowed-domains' => ['https://fabriceboyer.github.io'],
 ```
-
-Sur ownCloud Infinite Scale, l'équivalent est la variable `OCIS_CORS_ALLOW_ORIGINS`.
 
 **B. Dans le conteneur Docker**, qui relaie alors les requêtes : les clés ne sont pas dans le navigateur, et ownCloud n'a rien à autoriser. Le fichier `.env` n'est lu que par Docker, sur sa machine ; GitHub Pages ne le voit pas.
 
@@ -117,7 +134,7 @@ Sur ownCloud Infinite Scale, l'équivalent est la variable `OCIS_CORS_ALLOW_ORIG
 cp .env.example .env
 ```
 
-Renseigne `OWNCLOUD_USER`, `OWNCLOUD_PASSWORD` et `ANTHROPIC_API_KEY`, puis :
+Renseigne `OWNCLOUD_USER` et `OWNCLOUD_PASSWORD`, et `ANTHROPIC_API_KEY` si tu en as une, puis :
 
 ```bash
 docker compose up -d --build

@@ -1,4 +1,4 @@
-import { checkReading, documentItems, filePath, nameKey, namesIn, READING_SCHEMA, readingPrompt, type Found, type Reading } from '../core/document'
+import { checkReading, documentItems, filePath, nameKey, namesIn, READING_SCHEMA, readingPrompt, readingRequest, type Found, type Reading } from '../core/document'
 import { isProperty, isWikidata, type EntityId, type Summary } from '../core/model'
 import { normalizeServerUrl } from '../core/sparql'
 import type { StoredFile } from '../core/stack'
@@ -121,6 +121,18 @@ export async function readDocument(file: File, signal: AbortSignal): Promise<Rea
   return checkReading(JSON.parse(answer?.text ?? 'null'))
 }
 
+/** The request to copy into the Claude app, and whether the file must be attached there too. */
+export async function prepareRequest(file: File, withNames: boolean): Promise<{ request: string; attach: boolean }> {
+  const [text, names] = await Promise.all([
+    // A PDF that cannot be opened here can still be attached there.
+    file.type === 'application/pdf' ? import('./pdf').then((m) => m.pdfText(file)).catch(() => '') : '',
+    withNames ? within(repository().names(), []) : [],
+  ])
+  // A few characters are only the marks of a scanner.
+  const useful = text.length > 40 ? text : ''
+  return { request: readingRequest(lang(), useful, names), attach: !useful }
+}
+
 const within = <T>(work: Promise<T>, fallback: T, delay = 8000) =>
   Promise.race([work.catch(() => fallback), new Promise<T>((resolve) => setTimeout(() => resolve(fallback), delay))])
 
@@ -157,6 +169,7 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
 async function send(path: string, method: 'PUT' | 'MKCOL', body?: Blob, type?: string) {
   const res = await request(path, { method, body, headers: type ? { 'Content-Type': type } : {} })
   // "Method not allowed" on a folder means that it exists.
+  if (res.status === 401) throw new Error(t('import.denied'))
   if (!res.ok && !(method === 'MKCOL' && res.status === 405)) throw new Error(`ownCloud: HTTP ${res.status}`)
 }
 /** Also a way to check the address and the password: creates the main folder if needed. */

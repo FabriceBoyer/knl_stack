@@ -1,8 +1,8 @@
-import { FileText, FolderCheck, PencilLine, ScanText, TriangleAlert } from 'lucide-react'
+import { Check, ClipboardPaste, Copy, FileText, MessageSquareText, FolderCheck, PencilLine, ScanText, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { factName, type Fact, type Reading } from '../core/document'
-import { ACCEPTED, emptyReading, pickFile, readDocument, importAccess, stackDocument, type ImportAccess, type Picked, type PickError } from '../state/importer'
-import { messageOf, select, show } from '../state/store'
+import { factName, parseAnswer, type Fact, type Reading } from '../core/document'
+import { ACCEPTED, emptyReading, pickFile, prepareRequest, readDocument, importAccess, stackDocument, type ImportAccess, type Picked, type PickError } from '../state/importer'
+import { messageOf, notify, select, show } from '../state/store'
 import { useLang, useT } from './hooks'
 import { Sheet } from './Sheet'
 
@@ -19,6 +19,65 @@ function Facts({ facts }: { facts: Fact[] }) {
   )
 }
 
+/** Reading by the Claude app instead of the API: a request to copy there, an answer to paste here. */
+function ByCopy({ file, onReading }: { file: File; onReading: (r: Reading) => void }) {
+  const t = useT()
+  const [names, setNames] = useState(true)
+  const [ready, setReady] = useState<{ request: string; attach: boolean; names: boolean }>()
+  const [copied, setCopied] = useState(false)
+  const [answer, setAnswer] = useState('')
+  const [bad, setBad] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    // Prepared before the tap: the browser only allows an immediate copy.
+    let current = true
+    void prepareRequest(file, names).then((r) => current && setReady({ ...r, names }))
+    return () => {
+      current = false
+    }
+  }, [file, names])
+  const read = (text: string) => {
+    setAnswer(text)
+    if (!text.trim()) return setBad(false)
+    try {
+      onReading(parseAnswer(text))
+    } catch {
+      setBad(true)
+    }
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(ready!.request)
+      setCopied(true)
+    } catch (e) {
+      notify(t('import.failed', messageOf(e)))
+    }
+  }
+  const paste = async () => {
+    try {
+      read(await navigator.clipboard.readText())
+    } catch {
+      // Not allowed: the field takes a paste by hand.
+      field.current?.focus()
+    }
+  }
+  const current = ready?.names === names ? ready : undefined
+  return (
+    <ol className="by-copy">
+      <li>
+        <label className="check"><input type="checkbox" checked={names} onChange={(e) => { setNames(e.target.checked); setCopied(false) }} /><span>{t('import.names')}<small>{t('import.namesHint')}</small></span></label>
+        <button className="button" data-primary disabled={!current} onClick={() => void copy()}>{copied ? <Check /> : <Copy />}{t(copied ? 'import.copied' : 'import.copyRequest')}</button>
+      </li>
+      <li>{t(current?.attach ? 'import.sendWithFile' : 'import.send')}</li>
+      <li>
+        <button className="button" onClick={() => void paste()}><ClipboardPaste />{t('import.paste')}</button>
+        <textarea ref={field} rows={2} value={answer} onChange={(e) => read(e.target.value)} placeholder={t('import.pasteHere')} aria-label={t('import.pasteHere')} spellCheck={false} />
+        {bad && <p className="notice" data-tone="error" role="alert">{t('import.badAnswer')}</p>}
+      </li>
+    </ol>
+  )
+}
+
 /** Choose a file, have it read, check, then add to the stack. Nothing leaves the device before a button says so. */
 export function ImportSheet() {
   const t = useT()
@@ -30,6 +89,7 @@ export function ImportSheet() {
   const [busy, setBusy] = useState<'reading' | 'storing'>()
   const [seconds, setSeconds] = useState(0)
   const [error, setError] = useState('')
+  const [byCopy, setByCopy] = useState(false)
   const work = useRef<AbortController>(undefined)
   useEffect(() => {
     void importAccess().then(setAccess)
@@ -53,6 +113,10 @@ export function ImportSheet() {
       setError(messageOf(e))
     }
   }
+  const review = (result: Reading) => {
+    setReading(result)
+    setKept(new Set(result.subjects.keys()))
+  }
   const read = async () => {
     const controller = new AbortController()
     work.current = controller
@@ -60,9 +124,7 @@ export function ImportSheet() {
     setBusy('reading')
     setError('')
     try {
-      const result = await readDocument(picked!.file, controller.signal)
-      setReading(result)
-      setKept(new Set(result.subjects.keys()))
+      review(await readDocument(picked!.file, controller.signal))
     } catch (e) {
       if (!controller.signal.aborted) setError(messageOf(e))
     }
@@ -134,8 +196,10 @@ export function ImportSheet() {
         ) : picked && (
           <>
             {busy === 'reading' ? <p className="notice" role="status">{t('import.reading', seconds)}</p>
-              : <button className="button" data-primary disabled={!access.claude || !!busy} onClick={() => void read()}><ScanText />{t('import.read')}</button>}
-            <p className="muted">{t(access.claude ? 'import.privacy' : 'import.noClaude')}</p>
+              : access.claude && !byCopy && <button className="button" data-primary disabled={!!busy} onClick={() => void read()}><ScanText />{t('import.read')}</button>}
+            {busy !== 'reading' && (byCopy ? <ByCopy key={picked.hash} file={picked.file} onReading={review} />
+              : <button className="button" data-primary={!access.claude || undefined} disabled={!!busy} onClick={() => setByCopy(true)}><MessageSquareText />{t('import.byCopy')}</button>)}
+            <p className="muted">{t('import.privacy')}</p>
             {busy === 'reading' ? <button className="button" onClick={() => work.current?.abort()}>{t('import.cancel')}</button>
               : <button className="button" disabled={!!busy} onClick={() => void stack(emptyReading(picked.file))}><PencilLine />{t(busy ? 'import.storing' : 'import.byHand')}</button>}
           </>

@@ -472,3 +472,8 @@ label.check span { display: grid; }
 .server-actions .button { flex: 1; }
 .command { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--surface); }
 .command code { flex: 1; min-width: 0; padding: 8px 0; font-size: 0.85rem; overflow-wrap: anywhere; user-select: all; }
+
+.by-copy { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.by-copy li { position: relative; display: grid; gap: 8px; padding-left: 36px; counter-increment: step; }
+.by-copy li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--view); color: var(--bg); font-size: 0.8rem; font-weight: 700; }
+.by-copy textarea { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }

@@ -11,7 +11,7 @@ import { expectsOperation, expectsProperty, parseStack, type OpName, type StackI
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, dueReminders, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
-import { checkReading, documentItems, filePath, nameKey, namesIn, READING_SCHEMA, type Reading } from '../src/core/document'
+import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
 import { readPerson } from '../src/core/people'
 import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode } from '../src/core/special'
@@ -682,6 +682,21 @@ describe('documents', () => {
     expect(p).not.toContain('Rissuer')
     expect(p).not.toContain('Rduedate')
     expect(p).toContain('Ramount')
+  })
+  it('can go through a conversation, by copy and paste', async () => {
+    const request = readingRequest('fr', 'Total : 80 EUR', [{ label: 'Bob', description: 'Ami de fac' }])
+    expect(request).toContain('- Bob (Ami de fac)')
+    expect(request).toContain('<document>\nTotal : 80 EUR\n</document>')
+    expect(request).toMatch(/KIND is one of: invoice \| receipt/)
+    expect(readingRequest('en', '', [])).toMatch(/attached to this message\.$/)
+    const answer = '{"kind":"invoice","title":"Facture","facts":[{"name":"amount","value":"80 EUR"}],"subjects":[]}'
+    expect(parseAnswer(`Voici :\n\`\`\`json\n${answer}\n\`\`\`\nBonne journée`)).toMatchObject({ kind: 'invoice', title: 'Facture', facts: [{ name: 'amount' }] })
+    for (const bad of ['', 'Bonjour', '{"a":1}', answer.slice(0, 40)]) expect(() => parseAnswer(bad)).toThrow()
+    await apply(...documentItems(reading, doc, file, () => undefined, 'fr'))
+    const names = (await repo.names()).map((n) => n.label)
+    expect(names).toEqual(expect.arrayContaining(['Payer EDF', 'EDF']))
+    expect(names).not.toContain('Facture EDF')
+    expect(names.some((n) => /2026|123/.test(n))).toBe(false)
   })
   it('names files safely', () => {
     expect(filePath('Facture n° 42 / Été', '2026-12-12', 'abcdef0123', 'pdf')).toBe('2026/2026-12-12-facture-n-42-ete-abcdef01.pdf')
