@@ -4,6 +4,8 @@
 
 ## Démarrer
 
+L'application a besoin d'un serveur Oxigraph à toi : il n'y en a pas de commun. Quand aucun ne répond, la page **Ton serveur de graphe** explique comment en installer un seul, avec Docker ou Python ; elle s'ouvre d'elle-même à la première visite, puis par « Que faire ? » dans le bandeau. Ce qui suit installe l'interface et le graphe ensemble.
+
 ```bash
 docker compose up -d --build
 ```

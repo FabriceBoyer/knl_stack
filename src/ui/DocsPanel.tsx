@@ -1,5 +1,6 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Server } from 'lucide-react'
 import { ACTIONS } from '../state/actions'
+import { useStore } from '../state/store'
 import { useLang, useT } from './hooks'
 
 const SOURCE = 'https://github.com/FabriceBoyer/knl_stack'
@@ -109,6 +110,9 @@ export function DocsPanel() {
           <li key={a.id}><span className="action-icon" data-tone={a.category}><a.icon /></span>{t(a.label)}{a.keys && <kbd>{a.keys}</kbd>}</li>
         ))}
       </ul>
+      <h3>{t('server.title')}</h3>
+      <p>{t('server.why')}</p>
+      <button className="button" onClick={() => useStore.setState({ sheet: 'server' })}><Server />{t('action.serverHelp')}</button>
       <h3>{t('docs.source')}</h3>
       <p>{t('docs.sourceHelp')}</p>
       <a className="button" href={SOURCE} target="_blank" rel="noreferrer"><ExternalLink />{t('docs.openSource')}</a>

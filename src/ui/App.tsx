@@ -144,7 +144,7 @@ export function App() {
         <div className="banner" role="alert">
           <span>{t('status.offline')}</span>
           <button onClick={() => void reconnect()}>{t('status.retry')}</button>
-          <button onClick={() => show('settings')}>{t('status.configure')}</button>
+          <button onClick={() => useStore.setState({ sheet: 'server' })}>{t('status.help')}</button>
         </div>
       )}
       <Alerts />

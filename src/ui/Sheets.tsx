@@ -7,6 +7,7 @@ import { currentSelection, pushEdit, pushNew, show, useStore } from '../state/st
 import { arrowNavigation, useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
 import { ImportSheet } from './ImportSheet'
+import { ServerSheet } from './ServerSheet'
 import { Sheet } from './Sheet'
 import { AutoDescription, SaveTemplateSheet, SlotsSheet, TemplatesSheet, ValueSheet } from './TemplateSheets'
 
@@ -111,6 +112,7 @@ export function Sheets() {
     case 'templates': return <TemplatesSheet />
     case 'slots': return <SlotsSheet />
     case 'value': return <ValueSheet />
+    case 'server': return <ServerSheet />
     case 'import': return <ImportSheet />
     case 'saveTemplate': return <SaveTemplateSheet />
     default: return <NodeForm key={sheet} mode={sheet} />

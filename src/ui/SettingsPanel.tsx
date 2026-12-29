@@ -1,4 +1,4 @@
-import { Bell, CalendarArrowDown, Check, Download, RotateCw, ScanText, Trash2 } from 'lucide-react'
+import { Bell, CalendarArrowDown, Check, Download, RotateCw, ScanText, Server, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
 import { checkFiles, importAccess } from '../state/importer'
@@ -94,6 +94,7 @@ export function SettingsPanel() {
         <p className="notice" role="status" data-tone={status === 'online' ? 'ok' : status === 'offline' ? 'error' : undefined}>
           {status === 'offline' ? t('settings.offline', statusError) : t(`settings.${status}`)}
         </p>
+        {status === 'offline' && <button type="button" className="button" onClick={() => useStore.setState({ sheet: 'server' })}><Server />{t('action.serverHelp')}</button>}
         {isMixedContent(server) && <p className="notice" data-tone="error">{t('settings.mixed')}</p>}
         <label>{t('settings.api')}
           <input value={api} onChange={(e) => setApi(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} />

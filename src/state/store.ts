@@ -19,7 +19,7 @@ import { applyAppearance, loadSettings, resolveLang, storeSettings, VIEWS, type 
 export const PANELS = ['search', 'selection', 'stack', 'history', 'views', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack' | 'applied'
-export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate' | 'import'
+export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate' | 'import' | 'server'
 
 /** One undoable step. `changes` is set when the stack was applied to the graph. */
 interface Edit {
@@ -199,6 +199,14 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined
 function offline(e: unknown) {
   set({ status: 'offline', statusError: messageOf(e) })
 }
+const CONNECTED = 'knl-connected'
+let explained = false
+/** Someone who never reached a server needs one: explained once. For the others, the banner is enough. */
+function explainServer() {
+  if (explained || localStorage.getItem(CONNECTED) || get().sheet) return
+  explained = true
+  set({ sheet: 'server' })
+}
 
 export function parseItems(json: string | undefined): StackItem[] {
   try {
@@ -237,6 +245,7 @@ export async function sync(): Promise<void> {
         if (Array.isArray(list) && !recentActions.length) recentActions = list
       } catch { /* unreadable: start afresh */ }
     }
+    localStorage.setItem(CONNECTED, 'true')
     set({ status: 'online', statusError: '', favorites: state.favorites, visited: state.visited, stacked: state.stacked, recentActions, templates: parseTemplates(state.templates) })
     if (!loaded) {
       // Previous/next go on from the shared history, whatever the device.
@@ -258,7 +267,9 @@ export async function sync(): Promise<void> {
     if (JSON.stringify(get().items) !== savedStack) scheduleSave()
     void runCheck()
   } catch (e) {
-    if (used === repo) offline(e)
+    if (used !== repo) return
+    offline(e)
+    explainServer()
   }
 }
 
@@ -305,6 +316,14 @@ export async function reconnect() {
   set({ status: 'connecting' })
   await sync()
   if (get().status === 'online') set({ revision: get().revision + 1 })
+}
+
+/** Uses this server from now on, or tries it again. */
+export async function connectTo(address: string) {
+  const server = address.trim()
+  const same = normalizeServerUrl(server) === normalizeServerUrl(get().settings.server)
+  updateSettings({ server })
+  if (same) await reconnect()
 }
 
 /* ---------- Navigation ---------- */

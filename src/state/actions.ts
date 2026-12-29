@@ -1,7 +1,7 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  CalendarArrowDown, ScanText, Table2, UsersRound, type LucideIcon,
+  CalendarArrowDown, Server, ScanText, Table2, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
 import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
@@ -113,6 +113,7 @@ export const ACTIONS: Action[] = [
   },
   { id: 'export', label: 'action.export', category: 'tool', icon: Download, run: () => void exportGraph(), enabled: () => state().status === 'online' },
   { id: 'exportCalendar', label: 'action.exportCalendar', category: 'tool', icon: CalendarArrowDown, run: () => void exportCalendar(), enabled: () => state().status === 'online' },
+  { id: 'serverHelp', label: 'action.serverHelp', category: 'tool', icon: Server, run: () => useStore.setState({ sheet: 'server' }) },
   { id: 'refreshInterface', label: 'action.refreshInterface', category: 'tool', icon: RotateCw, run: () => void refreshInterface() },
   {
     id: 'toggleTheme', label: 'action.toggleTheme', category: 'tool', icon: Moon,
