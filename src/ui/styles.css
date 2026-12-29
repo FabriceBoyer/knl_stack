@@ -143,13 +143,11 @@ kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--line); border
 .facts summary::after { content: '+'; margin-left: auto; font-size: 1.3rem; color: var(--muted); }
 .facts[open] summary::after { content: '−'; }
 .facts dl { padding-bottom: 10px; }
-.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
-.columns > section { min-width: 0; display: grid; gap: 8px; }
-.columns .row-main { padding: 8px 10px; gap: 8px; align-items: baseline; }
-.columns .row-body { padding: 0 10px 6px; }
-.columns .row-label { font-size: 0.93rem; }
-.columns .fact { grid-template-columns: 1fr; gap: 0; }
-.columns .row-actions .icon-button { width: 40px; }
+.directions { display: grid; gap: 16px; }
+.directions > section { min-width: 0; display: grid; gap: 8px; }
+.links > h3 a { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; text-decoration: none; }
+.links > h3 a:hover { text-decoration: underline; }
+.links > h3 svg:last-child:not(:first-child) { width: 15px; height: 15px; }
 
 /* ---------- Stack ---------- */
 .stack-scroll { display: flex; flex-direction: column; }
@@ -271,7 +269,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 .links > h3 svg { width: 18px; height: 18px; color: var(--muted); }
 .links[data-mine] { padding: 12px 10px; margin: 0 -10px; border-radius: 18px; border: 1.5px solid var(--link); background: color-mix(in srgb, var(--link) 11%, var(--bg)); }
 .links[data-mine] > h3 svg, .links[data-mine] > h3 { color: var(--link); }
-.columns .notice { display: grid; gap: 8px; padding: 10px; }
+.directions .notice { display: grid; gap: 8px; padding: 10px; }
 .slots-note { margin: 8px 0; }
 
 /* ---------- Calendar ---------- */

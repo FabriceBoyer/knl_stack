@@ -1,5 +1,5 @@
 import { ChevronUp, ExternalLink, Link2, ListPlus, Star, Target, X } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, type Claim, type EntityId, type LinkRow } from '../core/model'
 import { isDraft, loadEntity, pushEntity, pushStatement, select, toggleFavorite, useStore } from '../state/store'
 import { imageUrl, readableFacts } from './facts'
@@ -126,11 +126,11 @@ export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
 }
 
 const PAGE = 30
-/** A list where one entity at most is unfolded. */
-export function EntityList({ rows, label, onRemove }: { rows: { key: string; id: EntityId; link?: LinkRow }[]; label: string; onRemove?: (id: EntityId) => void }) {
+/** A list where one entity at most is unfolded; `more` follows once every row is shown. */
+export function EntityList({ rows, label, onRemove, page = PAGE, more }: { rows: { key: string; id: EntityId; link?: LinkRow }[]; label: string; onRemove?: (id: EntityId) => void; page?: number; more?: ReactNode }) {
   const t = useT()
   const [open, setOpen] = useState<string | null>(null)
-  const [limit, setLimit] = useState(PAGE)
+  const [limit, setLimit] = useState(page)
   return (
     <>
       <ul className="rows" aria-label={label}>
@@ -138,7 +138,7 @@ export function EntityList({ rows, label, onRemove }: { rows: { key: string; id:
           <EntityRow key={r.key} id={r.id} link={r.link} onRemove={onRemove} open={open === r.key} onToggle={(o) => setOpen(o ? r.key : null)} />
         ))}
       </ul>
-      {rows.length > limit && (
+      {rows.length <= limit ? more : (
         <button className="button" data-nav onClick={() => setLimit(limit + 2 * PAGE)}>{t('selection.more')} ({rows.length - limit})</button>
       )}
     </>

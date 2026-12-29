@@ -46,6 +46,8 @@ export interface LinkRow extends Triple {
 
 export const isProperty = (id: EntityId) => /^[PR]/.test(id)
 export const isWikidata = (id: EntityId) => /^[QP]\d+$/.test(id)
+/** Page of an entity, item or property, on the Wikidata site. */
+export const wikidataPage = (id: EntityId) => `https://www.wikidata.org/wiki/${isProperty(id) ? 'Property:' : ''}${id}`
 export const isPersonal = (id: EntityId) => /^[NR][a-z0-9]+$/.test(id)
 export const isEntityId = (id: string) => isWikidata(id) || isPersonal(id)
 

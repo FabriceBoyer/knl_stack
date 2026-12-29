@@ -1,6 +1,6 @@
-import { ChevronLeft, ChevronRight, Globe, ListPlus, PencilLine, Search, UserRound } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink, Globe, ListPlus, PencilLine, Search, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { isPersonal, isProperty, tripleKey, type EntityId, type LinkRow } from '../core/model'
+import { isPersonal, isProperty, tripleKey, wikidataPage, type EntityId, type LinkRow } from '../core/model'
 import { action, isEnabled } from '../state/actions'
 import { currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
 import { ClaimValue, EntityList, FavoriteButton, Mark } from './Entity'
@@ -86,22 +86,24 @@ function Selection({ id }: { id: EntityId }) {
         {(personal.length > 0 || isPersonal(id)) && (
           <section className="links" data-mine aria-label={t('selection.mine')}>
             <h3><UserRound aria-hidden />{t('selection.mine')}</h3>
-            <div className="columns">
-              <LinkColumn title={t('selection.linkers')} rows={myIncoming} side="s" loading={mine.loading} />
-              <LinkColumn title={t('selection.links')} rows={myOutgoing} side="o" loading={mine.loading} />
+            <div className="directions">
+              <LinkBlock title={t('selection.linkers')} rows={myIncoming} side="s" loading={mine.loading} />
+              <LinkBlock title={t('selection.links')} rows={myOutgoing} side="o" loading={mine.loading} />
             </div>
           </section>
         )}
         {!isPersonal(id) && (
           <section className="links" aria-label="Wikidata">
-            <h3><Globe aria-hidden />Wikidata</h3>
-            <div className="columns">
-              <LinkColumn title={t('selection.linkers')} rows={incoming} side="s" loading={remote.loading} error={remote.error} onRetry={() => setAttempt(attempt + 1)}>
+            <h3>
+              <a href={wikidataPage(id)} target="_blank" rel="noopener noreferrer" title={t('action.openWikidata')}><Globe aria-hidden />Wikidata<ExternalLink aria-hidden /></a>
+            </h3>
+            <div className="directions">
+              <LinkBlock title={t('selection.linkers')} rows={incoming} side="s" loading={remote.loading} error={remote.error} onRetry={() => setAttempt(attempt + 1)}>
                 {remote.data?.length === 50 && linkerLimit === 50 && (
                   <button className="button" data-nav onClick={() => setLinkerLimit(500)}>{t('selection.more')}</button>
                 )}
-              </LinkColumn>
-              <LinkColumn title={t('selection.links')} rows={outgoing} side="o" loading={entity.loading} />
+              </LinkBlock>
+              <LinkBlock title={t('selection.links')} rows={outgoing} side="o" loading={entity.loading} />
             </div>
           </section>
         )}
@@ -120,7 +122,9 @@ function Selection({ id }: { id: EntityId }) {
   )
 }
 
-function LinkColumn({ title, rows, side, loading, error, onRetry, children }: {
+/** Few rows at first, so that the outgoing links stay within reach under the incoming ones. */
+const FIRST_ROWS = 8
+function LinkBlock({ title, rows, side, loading, error, onRetry, children }: {
   title: string
   rows: LinkRow[]
   /** End of the link to display: its subject or its object. */
@@ -134,7 +138,7 @@ function LinkColumn({ title, rows, side, loading, error, onRetry, children }: {
   return (
     <section>
       <h4>{title}</h4>
-      <EntityList rows={rows.map((l) => ({ key: tripleKey(l), id: l[side], link: l }))} label={title} />
+      <EntityList rows={rows.map((l) => ({ key: tripleKey(l), id: l[side], link: l }))} label={title} page={FIRST_ROWS} more={children} />
       {loading && <p className="muted" role="status">{t('entity.loading')}</p>}
       {error && (
         <div className="notice" data-tone="error">
@@ -143,7 +147,6 @@ function LinkColumn({ title, rows, side, loading, error, onRetry, children }: {
         </div>
       )}
       {!loading && !error && !rows.length && <p className="muted">{t('selection.none')}</p>}
-      {children}
     </section>
   )
 }

@@ -4,7 +4,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
-import { isPersonal, isWikidata, newItemId, type Texts } from '../core/model'
+import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
 import type { OpName } from '../core/stack'
 import type { Key } from '../i18n'
 import { resolveTheme } from './settings'
@@ -102,7 +102,7 @@ export const ACTIONS: Action[] = [
   {
     id: 'openWikidata', label: 'action.openWikidata', category: 'tool', icon: ExternalLink, enabled: selectedWikidata,
     run: () => {
-      window.open(`https://www.wikidata.org/entity/${currentSelection()}`, '_blank', 'noopener')
+      window.open(wikidataPage(currentSelection()!), '_blank', 'noopener')
     },
   },
   { id: 'export', label: 'action.export', category: 'tool', icon: Download, run: () => void exportGraph(), enabled: () => state().status === 'online' },

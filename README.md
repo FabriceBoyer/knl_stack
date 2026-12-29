@@ -101,7 +101,7 @@ Les deux boutons de création préparent une pile, comme les modèles : l'élém
 | Panneau | Contenu |
 | --- | --- |
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
-| Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite |
+| Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite. Le titre « Wikidata » ouvre la page de l'entité |
 | Pile | Les modifications en préparation, et toutes les opérations ; la grille de boutons défile |
 | Calendrier | Tes rendez-vous, par mois, semaine, jour ou en planning |
 | Journal | Tout ce qui est lié à chaque jour, le plus récent en haut |
