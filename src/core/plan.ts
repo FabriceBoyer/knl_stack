@@ -61,7 +61,7 @@ const textQuads = (s: string, t: NodeText): Quad[] => [
 ]
 
 const DATATYPES: Record<ValueType, string> = {
-  date: 'xsd:date', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral',
+  date: 'xsd:date', time: 'xsd:time', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral',
 }
 function valueQuads(s: string, value: NodeText['value']): Quad[] {
   if (!value) return []

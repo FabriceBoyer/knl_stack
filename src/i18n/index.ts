@@ -127,13 +127,19 @@ const fr = {
   'calendar.create': 'Nouveau rendez-vous', 'calendar.allDay': 'Journée', 'calendar.openDay': '{0}, rendez-vous : {1}',
   'calendar.none': 'Aucun rendez-vous dans les {0} jours qui suivent.', 'calendar.failed': 'Rendez-vous indisponibles : {0}',
   'calendar.every.day': 'Chaque jour', 'calendar.every.week': 'Chaque semaine', 'calendar.every.month': 'Chaque mois', 'calendar.every.year': 'Chaque année',
-  'journal.create': 'Nouvelle note', 'journal.none': 'Ton journal est vide. Écris une première note : elle apparaîtra ici, à sa date.',
+  'journal.create': 'Nouvelle note', 'journal.none': 'Ton journal est vide. Notes, rendez-vous et tout ce qui est lié à un jour apparaîtront ici, à leur date.',
   'journal.failed': 'Journal indisponible : {0}',
   // Stack operations
   'stack.operations': 'Opérations de la pile', 'history.search': 'Filtrer l’historique',
   'short.editNode': 'Modifier', 'short.deleteNode': 'Supprimer', 'short.duplicateLast': 'Dupliquer', 'short.swapLast': 'Échanger',
   'short.addSelection': 'Sélection', 'short.create': 'Créer', 'short.templates': 'Modèles', 'short.saveTemplate': 'Enregistrer',
   'short.pushNow': 'Maintenant', 'short.pushHere': 'Position', 'short.pushValue': 'Valeur',
+  // Applied stacks, days and times
+  'history.applied': 'Appliquées', 'history.empty.applied': 'Les piles que tu appliques apparaîtront ici, prêtes à être réempilées.',
+  'history.appliedInfo': '{0} · opérations : {1}', 'history.restack': 'Réempiler', 'action.showApplied': 'Afficher les piles appliquées',
+  'settings.clearApplied': 'Effacer les piles appliquées', 'value.time': 'Heure',
+  'calendar.old': 'Rendez-vous dont le jour et l’heure ne sont pas encore séparés : {0}.', 'calendar.split': 'Préparer la séparation',
+  'journal.ahead': 'Jours à venir ({0})', 'journal.hideAhead': 'Masquer les jours à venir',
 }
 export type Key = keyof typeof fr
 
@@ -248,12 +254,17 @@ const en: Record<Key, string> = {
   'calendar.create': 'New appointment', 'calendar.allDay': 'All day', 'calendar.openDay': '{0}, appointments: {1}',
   'calendar.none': 'No appointment in the next {0} days.', 'calendar.failed': 'Appointments unavailable: {0}',
   'calendar.every.day': 'Every day', 'calendar.every.week': 'Every week', 'calendar.every.month': 'Every month', 'calendar.every.year': 'Every year',
-  'journal.create': 'New entry', 'journal.none': 'Your journal is empty. Write a first entry: it will appear here, on its date.',
+  'journal.create': 'New entry', 'journal.none': 'Your journal is empty. Entries, appointments and anything linked to a day will appear here, on their date.',
   'journal.failed': 'Journal unavailable: {0}',
   'stack.operations': 'Stack operations', 'history.search': 'Filter history',
   'short.editNode': 'Edit', 'short.deleteNode': 'Delete', 'short.duplicateLast': 'Duplicate', 'short.swapLast': 'Swap',
   'short.addSelection': 'Selection', 'short.create': 'Create', 'short.templates': 'Templates', 'short.saveTemplate': 'Save',
   'short.pushNow': 'Now', 'short.pushHere': 'Position', 'short.pushValue': 'Value',
+  'history.applied': 'Applied', 'history.empty.applied': 'Stacks you apply will appear here, ready to be used again.',
+  'history.appliedInfo': '{0} · operations: {1}', 'history.restack': 'Restack', 'action.showApplied': 'Show applied stacks',
+  'settings.clearApplied': 'Clear applied stacks', 'value.time': 'Time',
+  'calendar.old': 'Appointments whose day and time are not separated yet: {0}.', 'calendar.split': 'Prepare the separation',
+  'journal.ahead': 'Days to come ({0})', 'journal.hideAhead': 'Hide days to come',
 }
 
 const dictionaries = { fr, en }

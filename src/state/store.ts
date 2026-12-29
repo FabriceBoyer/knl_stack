@@ -6,18 +6,19 @@ import {
 } from '../core/model'
 import { buildChanges, checkStack, type Check } from '../core/plan'
 import { invert, toUpdate, type ChangeSet, type Quad } from '../core/rdf'
+import { APPOINTMENT, DATE_LINKS, splitDates } from '../core/calendar'
 import { Repository, type Dated } from '../core/repository'
 import { httpClient, normalizeServerUrl } from '../core/sparql'
 import type { NodeText, OpName, StackItem } from '../core/stack'
 import { dateNode, dateTimeNode, me, placeNode, toDateInput, toDateTimeInput, type SpecialNode } from '../core/special'
-import { fillSlot, instantiate, repeatSlot, VOCABULARY, type Template } from '../core/templates'
+import { fillSlot, instantiate, renew, repeatSlot, slotOf, VOCABULARY, type Template } from '../core/templates'
 import { CachedWikidata } from '../core/wikidata'
 import { translator } from '../i18n'
 import { applyAppearance, loadSettings, resolveLang, storeSettings, type Settings } from './settings'
 
 export const PANELS = ['search', 'selection', 'stack', 'calendar', 'journal', 'history', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
-export type HistoryTab = 'favorites' | 'nav' | 'stack'
+export type HistoryTab = 'favorites' | 'nav' | 'stack' | 'applied'
 export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate'
 
 /** One undoable step. `changes` is set when the stack was applied to the graph. */
@@ -186,7 +187,7 @@ function offline(e: unknown) {
   set({ status: 'offline', statusError: messageOf(e) })
 }
 
-function parseItems(json: string | undefined): StackItem[] {
+export function parseItems(json: string | undefined): StackItem[] {
   try {
     const list = JSON.parse(json ?? '[]')
     return Array.isArray(list) ? list.filter((i) => i && typeof i.id === 'string' && typeof i.kind === 'string') : []
@@ -495,6 +496,44 @@ export function addValue(key: string) {
   if (items) replaceItems(items)
 }
 
+/** Puts an applied stack back on top of the current one. */
+export async function restack(items: StackItem[]) {
+  const ids = [...new Set(items.flatMap((i) => (i.kind === 'entity' && i.draft ? [i.entity] : [])))]
+  let known: Set<EntityId>
+  try {
+    known = new Set((await repo.summaries(ids)).map((s) => s.id))
+  } catch (e) {
+    return notify(t('stack.failed', messageOf(e)))
+  }
+  const added = renew(items, (id) => known.has(id))
+  rememberDrafts(added)
+  replaceItems([...get().items, ...added])
+  show('stack')
+  if (added.some(slotOf)) openSlots()
+}
+export async function forgetApplied(id: string) {
+  try {
+    await repo.forgetApplied(id)
+    set((s) => ({ revision: s.revision + 1 }))
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
+/** Prepares the separation of day and time for appointments made before it existed. */
+export async function stackSplitDates() {
+  try {
+    // By groups, to keep the stack readable; the calendar offers the rest afterwards.
+    const items = splitDates((await repo.dateTimeStatements(APPOINTMENT, DATE_LINKS)).slice(0, 20))
+    const added = await settle(items)
+    rememberDrafts(added)
+    replaceItems([...get().items, ...added])
+    show('stack')
+  } catch (e) {
+    notify(t('stack.failed', messageOf(e)))
+  }
+}
+
 export async function saveTemplate(name: string, items: StackItem[]) {
   const { templates } = get()
   // Same name: replace, rather than keep two that cannot be told apart.
@@ -601,6 +640,8 @@ export async function applyStack() {
     const values = new Set(changes.insert.flatMap((q) => (q.p === 'rdf:value' ? [q.s] : [])))
     const own = personalNodes(changes.insert.filter((q) => !values.has(q.s))).filter((id) => !(id in VOCABULARY))
     await Promise.all(own.map((id) => repo.touch(id, 'lastStacked', at)))
+    // The graph is written: failing to remember how is no reason to report a failure.
+    await repo.saveApplied(newItemId(), at, JSON.stringify(items)).catch(offline)
     await saveStack()
     await afterWrite(changes)
     notify(t('stack.applied'), true)
@@ -651,9 +692,11 @@ export async function toggleFavorite(id: EntityId) {
   }
 }
 
-export async function clearHistory(which: 'lastVisited' | 'lastStacked') {
+export async function clearHistory(which: 'lastVisited' | 'lastStacked' | 'applied') {
   try {
-    await repo.clearHistory(which)
+    if (which === 'applied') await repo.forgetApplied()
+    else await repo.clearHistory(which)
+    set((s) => ({ revision: s.revision + 1 }))
     await sync()
     notify(t('settings.cleared'))
   } catch (e) {

@@ -64,6 +64,24 @@ export function usePersonal<T>(panel: PanelId, load: () => Promise<T>): Loaded<T
   return { ...latest, data: latest.data ?? (kept.server === server ? kept.data : undefined) }
 }
 
+/** Dates and times in the interface language. */
+export function useFormat() {
+  const lang = useLang()
+  return useMemo(() => {
+    const make = (options: Intl.DateTimeFormatOptions) => {
+      const f = new Intl.DateTimeFormat(lang === 'fr' ? 'fr-FR' : 'en-GB', options)
+      return (d: Date) => f.format(d)
+    }
+    return {
+      time: make({ hour: '2-digit', minute: '2-digit' }),
+      month: make({ month: 'long', year: 'numeric' }),
+      day: make({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+      weekday: make({ weekday: 'short' }),
+      short: make({ weekday: 'short', day: 'numeric', month: 'long' }),
+    }
+  }, [lang])
+}
+
 export function useDebounced<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value)
   useEffect(() => {

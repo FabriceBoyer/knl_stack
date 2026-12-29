@@ -28,6 +28,11 @@ function templateIri(id: string) {
   return `<urn:knl:template:${id}>`
 }
 
+function appliedIri(id: string) {
+  if (!/^[a-z0-9]+$/.test(id)) throw new Error(`Invalid stack id: ${id}`)
+  return `<urn:knl:applied:${id}>`
+}
+
 const VARIANTS: Record<string, string> = {
   a: 'aàáâãäå', c: 'cç', e: 'eèéêë', i: 'iìíîï', n: 'nñ', o: 'oòóôõö', u: 'uùúûü', y: 'yýÿ',
 }
@@ -96,6 +101,33 @@ export class Repository {
       const [node, target, property] = [idOf(r.n!.value), idOf(r.o!.value), direct.get(r.p!.value)]
       return node && target && property ? [{ node, property, target, value: r.v?.value, created: r.created?.value }] : []
     })
+  }
+
+  /** Every node linked to a date, whatever the property, with all its links. */
+  async daily(): Promise<DatedLink[]> {
+    const dated = (node: string) => `${node} rdf:value ?date . FILTER(DATATYPE(?date) IN (xsd:date, xsd:dateTime))`
+    const rows = await this.select(`SELECT DISTINCT ?n ?p ?o ?v ?created ?reverse WHERE {
+      {
+        { SELECT DISTINCT ?n WHERE { ${dated('?day')} ?any knl:object ?day ; knl:subject ?n } }
+        ?st knl:subject ?n ; knl:property ?p ; knl:object ?o .
+        OPTIONAL { ?o rdf:value ?v }
+      } UNION {
+        ${dated('?o')} ?st knl:subject ?o ; knl:property ?p ; knl:object ?n .
+        BIND(?date AS ?v) BIND(true AS ?reverse)
+      }
+      OPTIONAL { ?n schema:dateCreated ?created }
+    }`)
+    return rows.flatMap((r) => {
+      const [node, property, target] = [r.n, r.p, r.o].map((x) => idOf(x!.value))
+      return node && property && target ? [{ node, property, target, value: r.v?.value, created: r.created?.value, reverse: !!r.reverse }] : []
+    })
+  }
+
+  /** Links to a single "date and time" node, from the nodes of a type. */
+  dateTimeStatements(type: EntityId, properties: EntityId[]): Promise<Statement[]> {
+    return this.statements(`VALUES ?p { ${properties.map(iri).join(' ')} }
+      ?s ${propIris('P31').direct} ${iri(type)} . ?st knl:subject ?s ; knl:property ?p ; knl:object ?o .
+      ?o rdf:value ?v . FILTER(DATATYPE(?v) = xsd:dateTime)`)
   }
 
   /** Labels stored in the personal graph, for personal nodes and referenced Wikidata entities alike. */
@@ -174,7 +206,7 @@ export class Repository {
   /* ---------- Application state ---------- */
 
   async appState(): Promise<AppState> {
-    const rows = await this.select(`SELECT ?s ?p ?o WHERE { GRAPH ${APP_GRAPH} { ?s ?p ?o } }`)
+    const rows = await this.select(`SELECT ?s ?p ?o WHERE { GRAPH ${APP_GRAPH} { ?s ?p ?o } FILTER(?p NOT IN (knl:appliedAt, knl:appliedStack)) }`)
     const state: AppState = { favorites: new Map(), visited: new Map(), stacked: new Map(), docs: {}, templates: {} }
     const byPredicate: Record<string, Dated> = {
       favoritedAt: state.favorites, lastVisited: state.visited, lastStacked: state.stacked,
@@ -215,6 +247,27 @@ export class Repository {
   }
   async deleteTemplate(id: string): Promise<void> {
     await this.client.update(`${PREFIXES} DELETE WHERE { GRAPH ${APP_GRAPH} { ${templateIri(id)} knl:json ?json } }`)
+  }
+
+  /* Applied stacks are large, so they are read only when their list is on screen. */
+  async applied(): Promise<{ id: string; at: string; json: string }[]> {
+    const rows = await this.select(`SELECT ?s ?at ?json WHERE { GRAPH ${APP_GRAPH} { ?s knl:appliedAt ?at ; knl:appliedStack ?json } } ORDER BY DESC(?at)`)
+    return rows.map((r) => ({ id: r.s!.value.split(':').pop()!, at: r.at!.value, json: r.json!.value }))
+  }
+  /** Keeps the latest ones only. */
+  async saveApplied(id: string, at: string, json: string, keep = 30): Promise<void> {
+    const s = appliedIri(id)
+    await this.client.update(`${PREFIXES}
+      INSERT DATA { GRAPH ${APP_GRAPH} { ${s} knl:appliedAt ${literal(at, 'xsd:dateTime')} ; knl:appliedStack ${literal(json)} } } ;
+      DELETE { GRAPH ${APP_GRAPH} { ?s ?p ?o } } WHERE {
+        { SELECT ?s WHERE { GRAPH ${APP_GRAPH} { ?s knl:appliedAt ?at } } ORDER BY DESC(?at) OFFSET ${keep} }
+        GRAPH ${APP_GRAPH} { ?s ?p ?o }
+      }`)
+  }
+  /** One of them, or all. */
+  async forgetApplied(id?: string): Promise<void> {
+    await this.client.update(`${PREFIXES} DELETE { GRAPH ${APP_GRAPH} { ?s ?p ?o } } WHERE {
+      GRAPH ${APP_GRAPH} { ?s knl:appliedAt ?at ; ?p ?o } ${id === undefined ? '' : `FILTER(?s = ${appliedIri(id)})`} }`)
   }
 
   private async writeJson(s: string, json: string): Promise<void> {

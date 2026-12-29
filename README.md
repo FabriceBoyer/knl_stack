@@ -75,19 +75,24 @@ Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres lien
 
 **Enregistrer la pile comme modèle** garde ta pile sous un nom, dans le graphe. Coche les éléments à redemander à chaque fois ; les autres restent fixes. Réutiliser un nom remplace le modèle ; la corbeille le supprime.
 
+### Réutiliser une pile appliquée
+
+**Historique → Appliquées** garde les 30 dernières piles. « Réempiler » remet la pile entière au-dessus de la pile en cours, sans l'appliquer. Ce qu'un modèle a créé sous un nom (rendez-vous, note, dépense…) devient un nouveau nœud s'il existe toujours ; les autres éléments sont réutilisés. Pour une pile faite à la main, les liens déjà présents dans le graphe sont signalés comme tels.
+
 ### Les nœuds spéciaux
 
-« Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache ; un rendez-vous avec une heure est lié à son nœud « date et heure », pas au jour. « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
+« Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache . « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
 
 ### Le calendrier et le journal
 
-Le **calendrier** montre les nœuds dont la nature (P31) est « rendez-vous » (Q2380882), à leur date (P585) ou à leur début (P580). Touche une heure libre pour préparer un rendez-vous à cette heure, un jour pour l'ouvrir, un rendez-vous pour voir ses liens.
+Le **calendrier** montre les nœuds dont la nature (P31) est « rendez-vous » (Q2380882), à leur date (P585) ou à leur début (P580). L'heure est un nœud séparé (« heure de début », « heure de fin », propriétés personnelles) : le nœud du jour rassemble ainsi tout ce qui s'y passe. L'heure est celle de l'horloge locale, sans fuseau. Sans heure, le rendez-vous dure la journée. Touche une heure libre pour préparer un rendez-vous à cette heure, un jour pour l'ouvrir, un rendez-vous pour voir ses liens.
 
-- Sans fin (P582), un rendez-vous est dessiné sur une heure, avec un bord pointillé.
+- Les rendez-vous créés avant cette séparation restent affichés. Le calendrier propose alors de préparer une pile qui sépare leur jour et leur heure.
+- Sans heure de fin, un rendez-vous est dessiné sur une heure, avec un bord pointillé.
 - La récurrence (P2257 : jour, semaine, mois ou année) affiche toutes les répétitions. Elles ne sont pas écrites dans le graphe : modifier le rendez-vous les modifie toutes. Un mois sans 31 est sauté pour un rendez-vous du 31.
-- Pour un rendez-vous récurrent, une fin plus éloignée que la période marque la fin de la série.
+- Pour un rendez-vous récurrent, un dernier jour (P582) plus éloigné que la période marque la fin de la série.
 
-Le **journal** montre les notes créées avec le modèle « Note de journal », avec leur texte, leur lieu et leurs sujets. Le grand numéro mène au nœud du jour.
+Le **journal** montre, jour par jour, tout ce qui est lié à une date, quelle que soit la propriété : rendez-vous, notes avec leur texte, dépenses, activités, idées, échéances… Une répétition ne s'affiche que les jours qui contiennent autre chose, et aujourd'hui. Les jours à venir sont repliés en haut. Le grand numéro mène au nœud du jour.
 
 Les deux boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
 
@@ -99,8 +104,8 @@ Les deux boutons de création préparent une pile, comme les modèles : l'élém
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite |
 | Pile | Les modifications en préparation, et toutes les opérations ; la grille de boutons défile |
 | Calendrier | Tes rendez-vous, par mois, semaine, jour ou en planning |
-| Journal | Tes notes de journal, jour par jour, la plus récente en haut |
-| Historique | Favoris, navigation, objets empilés, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
+| Journal | Tout ce qui est lié à chaque jour, le plus récent en haut |
+| Historique | Favoris, navigation, objets empilés et 30 dernières piles appliquées, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, thème, cache, export, version et rafraîchissement de l'interface |
 

@@ -78,6 +78,7 @@ export function SettingsPanel() {
         <button className="button" disabled={status !== 'online'} onClick={() => void exportGraph()}><Download />{t('action.export')}</button>
         <button className="button" disabled={status !== 'online'} onClick={() => void clearHistory('lastVisited')}><Trash2 />{t('settings.clearNav')}</button>
         <button className="button" disabled={status !== 'online'} onClick={() => void clearHistory('lastStacked')}><Trash2 />{t('settings.clearStacked')}</button>
+        <button className="button" disabled={status !== 'online'} onClick={() => void clearHistory('applied')}><Trash2 />{t('settings.clearApplied')}</button>
       </section>
     </div>
   )

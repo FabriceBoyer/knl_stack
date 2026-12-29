@@ -1,7 +1,7 @@
 import { LayoutTemplate, ListPlus, MapPin, Plus, Search, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { isProperty, newEntityId, pickText, type EntityId } from '../core/model'
-import { amountNode, CURRENCIES, dateNode, dateTimeNode, me, toDateInput, toDateTimeInput, type Currency, type SpecialNode } from '../core/special'
+import { amountNode, CURRENCIES, dateNode, dateTimeNode, me, timeNode, toDateInput, toDateTimeInput, toTimeInput, type Currency, type SpecialNode } from '../core/special'
 import type { NodeText, Slot, StackItem } from '../core/stack'
 import { BUILT_IN, repeatSlot, slotFor, slotOf, toTemplateItems, VOCABULARY, type Template } from '../core/templates'
 import { runAction, templateActions } from '../state/actions'
@@ -93,6 +93,18 @@ function DateField({ slot, value, focus, labelId }: FieldProps & { labelId: stri
       onChange={(e) => {
         const node = time ? dateTimeNode(e.target.value) : dateNode(e.target.value)
         // While a date is typed on a keyboard it is briefly incomplete: only a real clear empties the slot.
+        if (node) fill(slot.key, { entity: node.id, draft: node.text }, `date/${slot.key}`)
+        else if (!e.target.value && !e.target.validity.badInput) fill(slot.key, undefined, `date/${slot.key}`)
+      }} />
+  )
+}
+
+function TimeField({ slot, value, focus, labelId }: FieldProps & { labelId: string }) {
+  const m = value?.entity.match(/^Nh(\d\d)(\d\d)$/)
+  return (
+    <input type="time" aria-labelledby={labelId} autoFocus={focus} value={m ? `${m[1]}:${m[2]}` : ''}
+      onChange={(e) => {
+        const node = timeNode(e.target.value)
         if (node) fill(slot.key, { entity: node.id, draft: node.text }, `date/${slot.key}`)
         else if (!e.target.value && !e.target.validity.badInput) fill(slot.key, undefined, `date/${slot.key}`)
       }} />
@@ -213,7 +225,7 @@ function Field(props: FieldProps) {
   const labelId = useId()
   const { slot, value } = props
   const repeatable = useStore((s) => !!slot.many && !!value && isLastOfFamily(s.items, slot.key) && !!repeatSlot(s.items, slot.key))
-  const Input = slot.type === 'new' ? TextField : slot.type === 'amount' ? AmountField : slot.type === 'entity' || slot.type === 'property' ? EntityField : DateField
+  const Input = slot.type === 'new' ? TextField : slot.type === 'amount' ? AmountField : slot.type === 'time' ? TimeField : slot.type === 'entity' || slot.type === 'property' ? EntityField : DateField
   return (
     <div className="field">
       <span className="field-label" id={labelId}>{pickText(slot.name, lang)}{slot.optional && <small>{t('slot.optional')}</small>}</span>
@@ -265,12 +277,13 @@ function SlotStatus() {
 /* ---------- Pushing any date or amount ---------- */
 export function ValueSheet() {
   const t = useT()
-  const [type, setType] = useState<'date' | 'dateTime' | 'amount'>('date')
+  const [type, setType] = useState<'date' | 'time' | 'dateTime' | 'amount'>('date')
+  const [time, setTime] = useState(() => toTimeInput(new Date()))
   const [date, setDate] = useState(() => toDateInput(new Date()))
   const [dateTime, setDateTime] = useState(() => toDateTimeInput(new Date()))
   const [amount, setAmount] = useState('')
   const [currency, setCurrency] = useState<Currency>('EUR')
-  const node = type === 'date' ? dateNode(date) : type === 'dateTime' ? dateTimeNode(dateTime) : amountNode(amount, currency)
+  const node = type === 'date' ? dateNode(date) : type === 'time' ? timeNode(time) : type === 'dateTime' ? dateTimeNode(dateTime) : amountNode(amount, currency)
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!node) return
@@ -280,8 +293,9 @@ export function ValueSheet() {
   return (
     <Sheet title={t('value.title')}>
       <form className="node-form" onSubmit={submit}>
-        <Segments value={type} onChange={setType} options={[['date', 'value.date'], ['dateTime', 'value.dateTime'], ['amount', 'value.amount']]} />
+        <Segments value={type} onChange={setType} options={[['date', 'value.date'], ['time', 'value.time'], ['dateTime', 'value.dateTime'], ['amount', 'value.amount']]} />
         {type === 'date' && <input type="date" aria-label={t('value.date')} value={date} onChange={(e) => setDate(e.target.value)} />}
+        {type === 'time' && <input type="time" aria-label={t('value.time')} value={time} onChange={(e) => setTime(e.target.value)} />}
         {type === 'dateTime' && <input type="datetime-local" aria-label={t('value.dateTime')} value={dateTime} onChange={(e) => setDateTime(e.target.value)} />}
         {type === 'amount' && (
           <div className="amount">

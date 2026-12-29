@@ -1,5 +1,5 @@
 import { isProperty, isPersonal, newEntityId, newItemId, pickText, type EntityId, type Lang, type Texts } from './model'
-import { dateNode, dateTimeNode, me, ME, toDateInput, toDateTimeInput, type SpecialNode } from './special'
+import { dateNode, dateTimeNode, me, ME, timeNode, toDateInput, toDateTimeInput, toTimeInput, type SpecialNode } from './special'
 import type { NodeText, Slot, StackItem } from './stack'
 
 /** A stack to complete. Built-in ones have a fixed id; saved ones live in the graph. */
@@ -15,6 +15,8 @@ const own = (id: EntityId, fr: string, en: string, descriptionFr: string, descri
   id, { label: fr, description: descriptionFr, lang: 'fr', labels: { fr, en }, descriptions: { fr: descriptionFr, en: descriptionEn } },
 ]
 export const VOCABULARY: Record<EntityId, NodeText> = Object.fromEntries([
+  own('Rstarttime', 'heure de début', 'start time', 'heure à laquelle commence l’événement, le jour de sa date', 'time at which the event starts, on its date'),
+  own('Rendtime', 'heure de fin', 'end time', 'heure à laquelle se termine l’événement', 'time at which the event ends'),
   own('Rcreditor', 'créancier', 'creditor', 'personne à qui la dette est due', 'person the debt is owed to'),
   own('Rdebtor', 'débiteur', 'debtor', 'personne qui doit rembourser', 'person who must pay back'),
   own('Ramount', 'montant', 'amount', 'somme d’argent concernée', 'sum of money involved'),
@@ -48,17 +50,20 @@ const optional = { optional: true }
 const who = slot('who', 'entity', 'Participant', 'Participant', { optional: true, many: true })
 const place = slot('place', 'entity', 'Lieu', 'Place', optional)
 const today = slot('date', 'date', 'Date', 'Date', { auto: true })
-const now = slot('date', 'dateTime', 'Date et heure', 'Date and time', { auto: true })
+/** Day and time are two nodes: the day gathers everything that happens then. */
+const startTime = slot('startTime', 'time', 'Heure', 'Time', { auto: true, optional: true })
 const subject = slot('subject', 'entity', 'Sujet lié', 'Related subject', { optional: true, many: true })
 
 export const BUILT_IN: Template[] = [
   template('rdv', 'Rendez-vous simple', 'Simple appointment', slot('node', 'new', 'Rendez-vous', 'Appointment'), [
-    ['P31', 'Q2380882'], ['P585', now],
+    ['P31', 'Q2380882'], ['P585', today], ['Rstarttime', startTime],
   ]),
   template('rdvfull', 'Rendez-vous détaillé', 'Detailed appointment', slot('node', 'new', 'Motif', 'Reason', { long: true }), [
     ['P31', 'Q2380882'],
-    ['P580', slot('start', 'dateTime', 'Début', 'Start', { auto: true })],
-    ['P582', slot('end', 'dateTime', 'Fin', 'End', optional)],
+    ['P580', slot('start', 'date', 'Jour', 'Day', { auto: true })],
+    ['Rstarttime', startTime],
+    ['Rendtime', slot('endTime', 'time', 'Heure de fin', 'End time', optional)],
+    ['P582', slot('end', 'date', 'Dernier jour', 'Last day', optional)],
     ['P276', place], ['P710', who],
     ['P2257', slot('every', 'entity', 'Récurrence : chaque', 'Repeats every', { optional: true, options: ['Q573', 'Q23387', 'Q5151', 'Q577'] })],
     ['P921', subject],
@@ -83,7 +88,7 @@ export const BUILT_IN: Template[] = [
       ['P585', today], ['Rduedate', slot('due', 'date', 'À rendre le', 'Give back on', optional)],
     ]),
   template('idea', 'Idée', 'Idea', slot('node', 'new', 'Idée', 'Idea', { long: true }), [
-    ['P31', 'Q131841'], ['P585', now], ['P921', subject],
+    ['P31', 'Q131841'], ['P585', today], ['P921', subject],
   ]),
   template('activity', 'Activité faite', 'Activity done', slot('node', 'new', 'Activité', 'Activity', { long: true }), [
     ['P31', slot('type', 'entity', 'Type', 'Type', { options: ['Q349', 'Q11424', 'Q7889', 'Q11410', 'Q199657', 'Q6537379', 'Q182832', 'Q1914636'] })],
@@ -151,6 +156,7 @@ export function instantiate(template: Template, lang: Lang, at = new Date()): St
   for (const slot of new Map(items.flatMap((i) => (i.kind === 'slot' ? [[i.slot.key, i.slot] as const] : []))).values()) {
     const day = dateNode(toDateInput(at))!
     if (slot.auto && slot.type === 'date') items = fillSlot(items, slot.key, node(day))
+    if (slot.auto && slot.type === 'time') items = fillSlot(items, slot.key, node(timeNode(toTimeInput(at))))
     if (slot.auto && slot.type === 'dateTime') items = fillSlot(items, slot.key, node(dateTimeNode(toDateTimeInput(at))))
     if (slot.prefill && slot.type === 'new') {
       const label = pickText(slot.prefill, lang)!.replace('{date}', day.text.labels![lang])
@@ -160,12 +166,36 @@ export function instantiate(template: Template, lang: Lang, at = new Date()): St
   return items
 }
 
+/**
+ * An applied stack, ready to serve again. What it created under a name of its own, such as an
+ * appointment, becomes a new node when the first one still exists; everything else is reused.
+ */
+export function renew(items: StackItem[], exists: (id: EntityId) => boolean): StackItem[] {
+  const copies = new Map<EntityId, EntityId>()
+  for (const i of items) {
+    if (i.kind === 'entity' && i.draft && i.slot?.type === 'new' && exists(i.entity) && !copies.has(i.entity)) {
+      copies.set(i.entity, newEntityId('node'))
+    }
+  }
+  const run = newItemId()
+  // New slot keys: the same stack may be there twice, and must not be filled as one.
+  const slotted = (slot: Slot) => ({ ...slot, key: `${run}/${slot.key}` })
+  return items.map((i): StackItem => {
+    const id = newItemId()
+    if (i.kind === 'slot') return { ...i, id, slot: slotted(i.slot) }
+    if (i.kind !== 'entity') return { ...i, id }
+    const copy = copies.get(i.entity)
+    return { ...i, id, entity: copy ?? i.entity, draft: copy || !exists(i.entity) ? i.draft : undefined, ...(i.slot && { slot: slotted(i.slot) }) }
+  })
+}
+
 /** Best slot for an entity of the stack that must be asked again each time. */
 export function slotFor(i: StackItem & { kind: 'entity' }, label: string, lang: Lang): Slot {
   const key = i.entity.toLowerCase()
   const name = { [lang]: label }
   if (i.slot) return { ...i.slot, key }
   if (/^Nd\d{8}$/.test(i.entity)) return { key, name: { fr: 'Date', en: 'Date' }, type: 'date', auto: true }
+  if (/^Nh\d{4}$/.test(i.entity)) return { key, name: { fr: 'Heure', en: 'Time' }, type: 'time', auto: true }
   if (/^Nt\d{12}$/.test(i.entity)) return { key, name: { fr: 'Date et heure', en: 'Date and time' }, type: 'dateTime', auto: true }
   if (/^Na\d+[a-z]{3}$/.test(i.entity)) return { key, name: { fr: 'Montant', en: 'Amount' }, type: 'amount' }
   if (isProperty(i.entity)) return { key, name, type: 'property' }

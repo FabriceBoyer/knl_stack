@@ -7,9 +7,9 @@ import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
 import { expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
-import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, JOURNAL_ENTRY, JOURNAL_LINKS, layoutDay, monthDays, occurrences, onDay, readAppointments, readJournal, type DatedLink } from '../src/core/calendar'
+import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
-import { BUILT_IN, fillSlot, instantiate, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
+import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
 
 /** A real Oxigraph, in memory: the same engine as the server. */
@@ -367,8 +367,10 @@ describe('calendar and journal', () => {
     const list = readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))
     expect(list.map((a) => [a.node, a.start.getTime(), a.open])).toEqual(expect.arrayContaining([['Nrdv', when.getTime(), true], ['Nrdvfull', when.getTime(), true]]))
     expect(list).toHaveLength(2)
-    const journal = readJournal(await repo.dated(JOURNAL_ENTRY, JOURNAL_LINKS))
-    expect(journal.map((d) => [d.day, d.entries.map((x) => x.node)])).toEqual([['2026-12-28', ['Nentry']]])
+    const journal = readJournal(await repo.daily(), when)
+    expect(journal.map((d) => [d.day, d.entries.map((x) => x.node), d.appointments.map((x) => x.node), d.others])).toEqual([['2026-12-28', ['Nentry'], ['Nrdv', 'Nrdvfull'], []]])
+    // Selecting the day shows them all as well.
+    expect(new Set((await repo.statementsAbout('Nd20261228')).map((x) => x.s))).toEqual(new Set(['Nrdv', 'Nrdvfull', 'Nentry']))
     expect(isDefaultTitle('Journal du lundi 28 décembre 2026', '2026-12-28')).toBe(true)
     expect(isDefaultTitle('Une belle journée', '2026-12-28')).toBe(false)
   })
@@ -408,8 +410,81 @@ describe('calendar and journal', () => {
     expect(monthDays(at(2027, 5, 1))).toHaveLength(42)
   })
   it('orders the journal by day, then by time of writing', () => {
-    const entry = (node: string, day: string, created: string): DatedLink => ({ ...link(node, 'P585', day), created })
-    const days = readJournal([entry('A', '2026-12-27', '2026-12-28T10:00:00'), entry('B', '2026-12-28', '2026-12-28T12:00:00'), entry('C', '2026-12-28', '2026-12-28T09:00:00')])
+    const entry = (node: string, day: string, created: string): DatedLink[] => [{ ...link(node, 'P585', day), created }, { ...link(node, 'P31', undefined, 'Njournal'), created }]
+    const days = readJournal([...entry('A', '2026-12-27', '2026-12-28T10:00:00'), ...entry('B', '2026-12-28', '2026-12-28T12:00:00'), ...entry('C', '2026-12-28', '2026-12-28T09:00:00')])
     expect(days.map((d) => d.entries.map((x) => [x.node, !!x.time]))).toEqual([[['C', true], ['B', true]], [['A', false]]])
+  })
+  const timed = (n: string, day: string, from?: string, to?: string, last?: string, every?: string) => [
+    link(n, 'P580', day), ...(from ? [link(n, 'Rstarttime', `${from}:00`)] : []), ...(to ? [link(n, 'Rendtime', `${to}:00`)] : []),
+    ...(last ? [link(n, 'P582', last)] : []), ...(every ? [link(n, 'P2257', undefined, every)] : []),
+  ]
+  it('joins a day and its times', () => {
+    const [a] = readAppointments(timed('A', '2027-01-04', '10:00', '11:30'))
+    expect([a.start, a.end, a.open, a.allDay]).toEqual([at(2027, 1, 4, 10), at(2027, 1, 4, 11, 30), false, false])
+    const [night] = readAppointments(timed('A', '2027-01-04', '22:00', '06:00'))
+    expect(night.end).toEqual(at(2027, 1, 5, 6))
+    const [trip] = readAppointments(timed('A', '2027-01-04', '10:00', '09:00', '2027-01-06'))
+    expect(trip.end).toEqual(at(2027, 1, 6, 9))
+    expect(readAppointments(timed('A', '2027-01-04'))[0]).toMatchObject({ allDay: true, open: false })
+  })
+  it('keeps the duration of each occurrence when the last day ends the series', () => {
+    for (const last of ['2027-01-11', '2027-01-18']) {
+      const list = occurrences(readAppointments(timed('A', '2027-01-04', '10:00', '10:30', last, 'Q23387')), ...january)
+      expect(list.map((o) => o.end)).toEqual([4, 11, 18].filter((d) => d <= Number(last.slice(-2))).map((d) => at(2027, 1, d, 10, 30)))
+    }
+    expect(starts(timed('A', '2027-01-04', '22:00', '06:00', undefined, 'Q573'), at(2027, 1, 4), at(2027, 1, 7))).toHaveLength(3)
+  })
+  it('gathers everything linked to a day, whatever the property', () => {
+    const type = (n: string, x: string) => link(n, 'P31', undefined, x)
+    const days = readJournal([
+      type('Npain', 'Q779072'), link('Npain', 'P585', '2026-12-20'), link('Npain', 'Ramount', '50.00'),
+      type('Ndette', 'Q3196867'), link('Ndette', 'P585', '2026-12-01'), link('Ndette', 'Rduedate', '2026-12-20'),
+      { ...link('Nfete', 'P793', '2026-12-20'), reverse: true },
+      type('Nsport', 'Q2380882'), ...timed('Nsport', '2026-12-13', '18:00', undefined, undefined, 'Q23387'),
+    ], at(2026, 12, 28))
+    expect(days.map((d) => [d.day, d.appointments.map((x) => x.node), d.others.map((x) => [x.node, x.roles])])).toEqual([
+      ['2026-12-20', ['Nsport'], [['Ndette', ['Rduedate']], ['Nfete', ['P793']], ['Npain', []]]],
+      ['2026-12-13', ['Nsport'], []],
+      ['2026-12-01', [], [['Ndette', []]]],
+    ])
+  })
+  it('separates the day and time of an older appointment, keeping its justification', async () => {
+    const old = dateTimeNode('2026-12-28T14:30')!
+    await apply(draft('Nold', 'Ancien'), e('P31'), e(APPOINTMENT), op('addLink'), e('Nold'), e('P585'), { ...e(old.id), draft: old.text } as StackItem, op('addLink'), draft('Nmail', 'E-mail'), op('addJustification'))
+    const before = readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))
+    const known = new Set(['Nold', 'Nmail'])
+    const items = splitDates(await repo.dateTimeStatements(APPOINTMENT, DATE_LINKS)).map((i) => (i.kind === 'entity' && known.has(i.entity) ? { ...i, draft: undefined } : i))
+    await apply(...items)
+    expect(readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))).toEqual(before)
+    expect(await repo.dateTimeStatements(APPOINTMENT, DATE_LINKS)).toEqual([])
+    expect(await repo.statementsAbout('Nd20261228')).toMatchObject([{ s: 'Nold', p: 'P585', justifications: ['Nmail'] }])
+  })
+})
+
+describe('applied stacks', () => {
+  it('keeps the latest ones, apart from the state read at each start', async () => {
+    for (let i = 0; i < 5; i++) await repo.saveApplied(`s${i}`, `2026-12-2${i}T10:00:00Z`, `[${i}]`, 3)
+    expect((await repo.applied()).map((x) => x.json)).toEqual(['[4]', '[3]', '[2]'])
+    expect(await repo.appState()).toMatchObject({ docs: {}, templates: {} })
+    await repo.forgetApplied('s3')
+    expect((await repo.applied()).map((x) => x.id)).toEqual(['s4', 's2'])
+    await repo.forgetApplied()
+    expect(client.dump()).toEqual([])
+  })
+  it('serves again: a new appointment on the same day, with the same people', async () => {
+    let items = instantiate(BUILT_IN.find((x) => x.id === 'rdvfull')!, 'fr', new Date(2026, 11, 28, 14, 30))
+    const keyOf = (name: string) => items.flatMap((i) => slotOf(i)?.key ?? []).find((k) => k.endsWith(`/${name}`))!
+    items = fillSlot(items, keyOf('node'), { entity: 'Nrdv', draft: { label: 'Dentiste', description: '', lang: 'fr' } })
+    items = fillSlot(items, keyOf('who'), { entity: 'Nbob', draft: { label: 'Bob', description: '', lang: 'fr' } })
+    await apply(...items)
+    const known = new Set((await repo.summaries(items.flatMap((i) => (i.kind === 'entity' ? [i.entity] : [])))).map((x) => x.id))
+    const again = renew(items, (id) => known.has(id))
+    expect(new Set([...again, ...items].map((i) => i.id)).size).toBe(2 * items.length)
+    await apply(...again)
+    const list = readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))
+    expect(list).toHaveLength(2)
+    expect(list.map((a) => a.people)).toEqual([['Nbob'], ['Nbob']])
+    // Undone or deleted since: the same node comes back.
+    expect(renew(items, () => false).filter((i) => i.kind === 'entity' && i.entity === 'Nrdv').length).toBeGreaterThan(0)
   })
 })

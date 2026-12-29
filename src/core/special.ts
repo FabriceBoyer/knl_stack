@@ -40,6 +40,13 @@ export function dateNode(input: string): SpecialNode | undefined {
   return special(`Nd${input.replaceAll('-', '')}`, both(format), { fr: `Jour ${input}`, en: `Day ${input}` }, { type: 'date', text: input })
 }
 
+/** Time of day alone, "14:30": it goes with a day, so that everything about that day shares its node. */
+export const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+export function timeNode(input: string): SpecialNode | undefined {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input)) return undefined
+  return special(`Nh${input.replace(':', '')}`, both(() => input), { fr: 'Heure', en: 'Time' }, { type: 'time', text: `${input}:00` })
+}
+
 export function dateTimeNode(input: string): SpecialNode | undefined {
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input)) return undefined
   const date = new Date(input)

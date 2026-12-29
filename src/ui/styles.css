@@ -344,3 +344,15 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 .tiles { max-height: 206px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 @media (min-width: 760px) and (min-height: 800px) { .tiles { max-height: 322px; } }
 .tile:focus-visible { outline-offset: -2px; }
+
+/* ---------- Applied stacks ---------- */
+.applied .row-main svg { width: 16px; height: 16px; color: var(--muted); }
+.applied .row-main { flex: 1; }
+.restack { flex: none; min-height: 40px; padding: 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.85rem; background: color-mix(in srgb, var(--stack) 14%, var(--surface)); }
+.restack svg { width: 16px; height: 16px; color: var(--stack); }
+.applied-steps { gap: 4px; font-size: 0.85rem; padding-bottom: 12px; }
+.applied-steps li { overflow-wrap: anywhere; }
+.split { display: grid; gap: 8px; }
+.journal [data-today] .day-stamp { color: var(--view); }
+.journal .agenda-row time { width: 5.6em; overflow-wrap: anywhere; }
+.journal .agenda-row .row-main { padding: 8px 10px; }

@@ -1,17 +1,16 @@
 import { CalendarPlus, ChevronLeft, ChevronRight, Repeat } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
-  addDays, addMonths, APPOINTMENT, APPOINTMENT_LINKS, dayOf, daysFrom, isLong, layoutDay, monthDays, occurrences, onDay, readAppointments, sameDay, weekStart,
+  addDays, addMonths, APPOINTMENT, APPOINTMENT_LINKS, dayOf, daysFrom, isLong, isOldDate, layoutDay, monthDays, occurrences, onDay, readAppointments, sameDay, weekStart,
   type Block, type Occurrence,
 } from '../core/calendar'
 import { BUILT_IN } from '../core/templates'
-import { applyTemplate, repository, select, updateSettings, useStore } from '../state/store'
-import { useLabels, useLang, useT, useTexts, usePersonal } from './hooks'
+import { applyTemplate, repository, select, stackSplitDates, updateSettings, useStore } from '../state/store'
+import { useFormat, useLabels, usePersonal, useT, useTexts } from './hooks'
 import { Segments } from './SearchPanel'
 
 const HOUR = 48
 const AGENDA_DAYS = 90
-const locale = (lang: string) => (lang === 'fr' ? 'fr-FR' : 'en-GB')
 const appointment = BUILT_IN.find((x) => x.id === 'rdvfull')!
 const create = (at: Date) => void applyTemplate(appointment, at)
 
@@ -23,22 +22,6 @@ function useNow() {
     return () => clearInterval(timer)
   }, [])
   return now
-}
-function useFormat() {
-  const lang = useLang()
-  return useMemo(() => {
-    const make = (options: Intl.DateTimeFormatOptions) => {
-      const f = new Intl.DateTimeFormat(locale(lang), options)
-      return (d: Date) => f.format(d)
-    }
-    return {
-      time: make({ hour: '2-digit', minute: '2-digit' }),
-      month: make({ month: 'long', year: 'numeric' }),
-      day: make({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
-      weekday: make({ weekday: 'short' }),
-      short: make({ weekday: 'short', day: 'numeric', month: 'long' }),
-    }
-  }, [lang])
 }
 type Format = ReturnType<typeof useFormat>
 
@@ -56,6 +39,8 @@ export function CalendarPanel() {
   const [anchor, setAnchor] = useState(() => dayOf(new Date()))
   const links = usePersonal('calendar', () => repository().dated(APPOINTMENT, APPOINTMENT_LINKS))
   const appointments = useMemo(() => readAppointments(links.data ?? []), [links.data])
+
+  const old = new Set(links.data?.filter(isOldDate).map((l) => l.node)).size
 
   const days = view === 'month' ? monthDays(anchor)
     : view === 'week' ? daysFrom(weekStart(anchor), 7)
@@ -86,6 +71,14 @@ export function CalendarPanel() {
           options={[['month', 'calendar.month'], ['week', 'calendar.week'], ['day', 'calendar.day'], ['agenda', 'calendar.agenda']]} />
         {links.error && <p className="notice" data-tone="error">{t('calendar.failed', links.error)}</p>}
       </div>
+      {old > 0 && (
+        <div className="panel-top">
+          <div className="notice split">
+            <p>{t('calendar.old', old)}</p>
+            <button className="button" data-tone="stack" onClick={() => void stackSplitDates()}>{t('calendar.split')}</button>
+          </div>
+        </div>
+      )}
       {view === 'month' ? <Month days={days} month={anchor.getMonth()} list={shown} now={now} f={f} onOpen={open} />
         : view === 'agenda' ? <Agenda days={days} list={shown} now={now} f={f} loading={links.loading} />
           : <Hours days={days} list={shown} now={now} f={f} onOpen={open} />}
@@ -213,7 +206,7 @@ function Agenda({ days, list, now, f, loading }: ViewProps & { loading: boolean 
     </div>
   )
 }
-function AgendaRow({ o, f }: { o: Occurrence; f: Format }) {
+export function AgendaRow({ o, f }: { o: Occurrence; f: Format }) {
   const t = useT()
   const { label } = useTexts(o.node)
   const more = useLabels([...o.places, ...o.people])
