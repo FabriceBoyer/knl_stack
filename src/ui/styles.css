@@ -206,6 +206,7 @@ label small { font-weight: 400; }
 .docs p, .docs li { max-width: 62ch; }
 .docs ul:not([class]) { padding-left: 1.2em; list-style: disc; display: grid; gap: 4px; }
 .docs kbd { margin: 0; }
+.docs > .button { justify-self: start; }
 .doc-stack { display: grid; gap: 4px; }
 .doc-stack li { padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.9rem; background: var(--surface); }
 .doc-stack [data-kind='op'] { background: color-mix(in srgb, var(--stackable) 20%, var(--surface)); }

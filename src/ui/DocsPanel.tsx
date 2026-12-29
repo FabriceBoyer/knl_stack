@@ -1,5 +1,8 @@
+import { ExternalLink } from 'lucide-react'
 import { ACTIONS } from '../state/actions'
 import { useLang, useT } from './hooks'
+
+const SOURCE = 'https://github.com/FabriceBoyer/knl_stack'
 
 function Example({ lines }: { lines: [string, string][] }) {
   return (
@@ -102,6 +105,9 @@ export function DocsPanel() {
           <li key={a.id}><span className="action-icon" data-tone={a.category}><a.icon /></span>{t(a.label)}{a.keys && <kbd>{a.keys}</kbd>}</li>
         ))}
       </ul>
+      <h3>{t('docs.source')}</h3>
+      <p>{t('docs.sourceHelp')}</p>
+      <a className="button" href={SOURCE} target="_blank" rel="noreferrer"><ExternalLink />{t('docs.openSource')}</a>
     </div>
   )
 }

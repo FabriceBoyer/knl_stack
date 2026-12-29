@@ -152,6 +152,8 @@ const fr = {
   'people.newIdea': 'Idée', 'people.newActivity': 'Activité', 'people.due': 'échéance {0}',
   'people.ideas': 'Idées', 'people.activities': 'Activités', 'people.appointments': 'Rendez-vous', 'people.tasks': 'Tâches', 'people.money': 'Dettes et emprunts',
   'people.wishes': 'À voir, lire ou faire', 'people.notes': 'Notes de journal', 'people.expenses': 'Dépenses', 'people.others': 'Autres liens',
+  // Documentation
+  'docs.source': 'Code source', 'docs.sourceHelp': 'Le code de l’application, son mode d’emploi complet et le suivi des versions sont sur GitHub.', 'docs.openSource': 'Voir le code sur GitHub',
   // Table
   'view.table': 'Table', 'action.showTable': 'Afficher la table des triplets',
   'table.s': 'Sujet', 'table.p': 'Propriété', 'table.o': 'Objet', 'table.added': 'Ajout', 'table.name': 'nom', 'table.description': 'description',
@@ -306,6 +308,7 @@ const en: Record<Key, string> = {
   'people.newIdea': 'Idea', 'people.newActivity': 'Activity', 'people.due': 'due {0}',
   'people.ideas': 'Ideas', 'people.activities': 'Activities', 'people.appointments': 'Appointments', 'people.tasks': 'Tasks', 'people.money': 'Debts and borrowings',
   'people.wishes': 'To see, read or do', 'people.notes': 'Journal entries', 'people.expenses': 'Expenses', 'people.others': 'Other links',
+  'docs.source': 'Source code', 'docs.sourceHelp': 'The code of the application, its full manual and its version history are on GitHub.', 'docs.openSource': 'View the code on GitHub',
   'view.table': 'Table', 'action.showTable': 'Show the table of triples',
   'table.s': 'Subject', 'table.p': 'Property', 'table.o': 'Object', 'table.added': 'Added', 'table.name': 'name', 'table.description': 'description',
   'table.search': 'Filter triples', 'table.allProperties': 'All properties', 'table.sort': 'Sort', 'table.sortBy': 'Sort by {0}',
