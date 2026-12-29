@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, tripleKey, wikidataPage, type EntityId, type LinkRow } from '../core/model'
 import { APPOINTMENT } from '../core/calendar'
 import { BUILT_IN } from '../core/templates'
-import { relayUrl } from '../state/importer'
+import { fileUrl, isDirect, openFile } from '../state/importer'
 import { exportCalendar } from '../state/reminders'
 import { action, isEnabled } from '../state/actions'
 import { applyTemplate, currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
@@ -39,6 +39,7 @@ function Selection({ id }: { id: EntityId }) {
   const { position, trail, revision, settings } = useStore()
   useStore((s) => s.items) // The edit button depends on whether the node is still a draft.
   const file = useStore((s) => s.summaries[id]?.file)
+  const direct = useStore((s) => isDirect(s.settings))
   const [linkerLimit, setLinkerLimit] = useState<50 | 500>(50)
 
   const entity = useLoad(`${id}/${revision}/${settings.api}`, () => loadEntity(id))
@@ -83,7 +84,8 @@ function Selection({ id }: { id: EntityId }) {
         </header>
         {file && (
           <div className="event-tools">
-            <a className="button" data-tone="tool" href={relayUrl(`files/${file.path}`)} target="_blank" rel="noopener noreferrer"><FileText />{t('import.open')}</a>
+            {direct ? <button className="button" data-tone="tool" onClick={() => void openFile(file)}><FileText />{t('import.open')}</button>
+              : <a className="button" data-tone="tool" href={fileUrl(file.path)} target="_blank" rel="noopener noreferrer"><FileText />{t('import.open')}</a>}
           </div>
         )}
         {personal.some((s) => s.s === id && s.p === 'P31' && s.o === APPOINTMENT) && (

@@ -1,7 +1,7 @@
 import { FileText, FolderCheck, PencilLine, ScanText, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { factName, type Fact, type Reading } from '../core/document'
-import { ACCEPTED, emptyReading, pickFile, readDocument, relayStatus, stackDocument, type Picked, type PickError, type RelayStatus } from '../state/importer'
+import { ACCEPTED, emptyReading, pickFile, readDocument, importAccess, stackDocument, type ImportAccess, type Picked, type PickError } from '../state/importer'
 import { messageOf, select, show } from '../state/store'
 import { useLang, useT } from './hooks'
 import { Sheet } from './Sheet'
@@ -22,7 +22,7 @@ function Facts({ facts }: { facts: Fact[] }) {
 /** Choose a file, have it read, check, then add to the stack. Nothing leaves the device before a button says so. */
 export function ImportSheet() {
   const t = useT()
-  const [relay, setRelay] = useState<RelayStatus | null>()
+  const [access, setAccess] = useState<ImportAccess>()
   const [picked, setPicked] = useState<Picked>()
   const [problem, setProblem] = useState<PickError>()
   const [reading, setReading] = useState<Reading>()
@@ -32,7 +32,7 @@ export function ImportSheet() {
   const [error, setError] = useState('')
   const work = useRef<AbortController>(undefined)
   useEffect(() => {
-    void relayStatus().then((s) => setRelay(s ?? null))
+    void importAccess().then(setAccess)
     return () => work.current?.abort()
   }, [])
   useEffect(() => {
@@ -86,11 +86,11 @@ export function ImportSheet() {
   })
 
   const body = () => {
-    if (relay === undefined) return <p className="muted" role="status">{t('entity.loading')}</p>
-    if (!relay?.files) {
+    if (!access) return <p className="muted" role="status">{t('entity.loading')}</p>
+    if (!access.files) {
       return (
         <>
-          <p className="notice">{t(relay ? 'import.noFiles' : 'import.noRelay')}</p>
+          <p className="notice">{t('import.noFiles')}</p>
           <button className="button" onClick={() => show('settings')}>{t('action.showSettings')}</button>
         </>
       )
@@ -134,8 +134,8 @@ export function ImportSheet() {
         ) : picked && (
           <>
             {busy === 'reading' ? <p className="notice" role="status">{t('import.reading', seconds)}</p>
-              : <button className="button" data-primary disabled={!relay.claude || !!busy} onClick={() => void read()}><ScanText />{t('import.read')}</button>}
-            <p className="muted">{t(relay.claude ? 'import.privacy' : 'import.noClaude')}</p>
+              : <button className="button" data-primary disabled={!access.claude || !!busy} onClick={() => void read()}><ScanText />{t('import.read')}</button>}
+            <p className="muted">{t(access.claude ? 'import.privacy' : 'import.noClaude')}</p>
             {busy === 'reading' ? <button className="button" onClick={() => work.current?.abort()}>{t('import.cancel')}</button>
               : <button className="button" disabled={!!busy} onClick={() => void stack(emptyReading(picked.file))}><PencilLine />{t(busy ? 'import.storing' : 'import.byHand')}</button>}
           </>

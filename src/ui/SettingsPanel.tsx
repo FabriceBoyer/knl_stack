@@ -1,7 +1,7 @@
 import { Bell, CalendarArrowDown, Check, Download, RotateCw, ScanText, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type InputHTMLAttributes } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
-import { checkFiles, relayStatus } from '../state/importer'
+import { checkFiles, importAccess } from '../state/importer'
 import { DEFAULTS, PALETTES } from '../state/settings'
 import { askNotifications, exportCalendar, notificationPermission, testNotification } from '../state/reminders'
 import { clearHistory, exportGraph, messageOf, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
@@ -13,27 +13,53 @@ const isMixedContent = (server: string) => {
   return location.protocol === 'https:' && /^http:\/\/(?!localhost|127\.|\[::1\])/i.test(url)
 }
 
-/** Says whether documents can be stored and read, by really asking. */
-function RelaySection() {
+/** Access to Claude and ownCloud, typed here or left to the relay, and a check that really asks. */
+function ImportSection() {
   const t = useT()
+  const settings = useStore((s) => s.settings)
+  const [form, setForm] = useState(() => ({
+    claudeKey: settings.claudeKey, cloudUrl: settings.cloudUrl, cloudUser: settings.cloudUser,
+    cloudPassword: settings.cloudPassword, cloudFolder: settings.cloudFolder, relay: settings.relay,
+  }))
   const [report, setReport] = useState<{ ok: boolean; lines: string[] } | 'checking'>()
-  const check = async () => {
+  const keep = (values: typeof form) => {
+    setForm(values)
+    updateSettings(values)
+  }
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const v = Object.fromEntries(Object.entries(form).map(([k, x]) => [k, x.trim()])) as typeof form
+    keep({ ...v, cloudUrl: v.cloudUrl || DEFAULTS.cloudUrl, cloudFolder: v.cloudFolder || DEFAULTS.cloudFolder })
     setReport('checking')
-    const status = await relayStatus()
-    if (!status) return setReport({ ok: false, lines: [t('import.noRelay')] })
-    const files = status.files ? await checkFiles().then(() => '', messageOf) : undefined
+    const access = await importAccess()
+    const files = access.files ? await checkFiles().then(() => '', messageOf) : undefined
     setReport({
-      ok: status.claude && files === '',
-      lines: [files === undefined ? t('import.noFiles') : files ? t('import.failed', files) : t('import.filesOk'), t(status.claude ? 'import.claudeOk' : 'import.noClaude')],
+      ok: access.claude && files === '',
+      lines: [files === undefined ? t('import.noFiles') : files ? t('import.failed', files) : t('import.filesOk'), t(access.claude ? 'import.claudeOk' : 'import.noClaude')],
     })
   }
+  const forget = () => {
+    keep({ ...form, claudeKey: '', cloudUser: '', cloudPassword: '' })
+    setReport(undefined)
+    notify(t('import.forgotten'))
+  }
+  const input = (name: keyof typeof form, props: InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <input value={form[name]} onChange={(e) => setForm({ ...form, [name]: e.target.value })} autoCapitalize="none" autoComplete="off" spellCheck={false} {...props} />
+  )
   return (
-    <section>
+    <form onSubmit={(e) => void save(e)}>
       <h3>{t('import.title')}</h3>
+      <small>{t('import.keysHint')}</small>
+      <label>{t('import.claudeKey')}{input('claudeKey', { type: 'password', placeholder: 'sk-ant-…' })}</label>
+      <label>{t('import.cloudUrl')}{input('cloudUrl', { inputMode: 'url' })}</label>
+      <label>{t('import.cloudUser')}{input('cloudUser')}</label>
+      <label>{t('import.cloudPassword')}{input('cloudPassword', { type: 'password' })}<small>{t('import.cloudPasswordHint')}</small></label>
+      <label>{t('import.cloudFolder')}{input('cloudFolder')}</label>
+      <label>{t('settings.relay')}{input('relay', { inputMode: 'url', placeholder: 'https://…ts.net' })}<small>{t('settings.relayHint')}</small></label>
       {report && report !== 'checking' && <div className="notice" role="status" data-tone={report.ok ? 'ok' : 'error'}>{report.lines.map((l) => <p key={l}>{l}</p>)}</div>}
-      <button className="button" disabled={report === 'checking'} onClick={() => void check()}><ScanText />{t('import.check')}</button>
-      <small>{t('import.checkRelayHint')}</small>
-    </section>
+      <button className="button" data-primary disabled={report === 'checking'}><ScanText />{t('import.check')}</button>
+      {(settings.claudeKey || settings.cloudPassword) && <button type="button" className="button" onClick={forget}><Trash2 />{t('import.forget')}</button>}
+    </form>
   )
 }
 
@@ -43,7 +69,6 @@ export function SettingsPanel() {
   const { settings, status, statusError, summaries } = useStore()
   const [server, setServer] = useState(settings.server)
   const [permission, setPermission] = useState(notificationPermission)
-  const [relay, setRelay] = useState(settings.relay)
   const [api, setApi] = useState(settings.api)
   const [sparql, setSparql] = useState(settings.sparql)
   const [count, setCount] = useState(0)
@@ -51,7 +76,7 @@ export function SettingsPanel() {
 
   const save = (e: FormEvent) => {
     e.preventDefault()
-    const patch = { relay: relay.trim(), server: server.trim() || DEFAULTS.server, api: api.trim() || DEFAULTS.api, sparql: sparql.trim() || DEFAULTS.sparql }
+    const patch = { server: server.trim() || DEFAULTS.server, api: api.trim() || DEFAULTS.api, sparql: sparql.trim() || DEFAULTS.sparql }
     setServer(patch.server)
     setApi(patch.api)
     setSparql(patch.sparql)
@@ -70,10 +95,6 @@ export function SettingsPanel() {
           {status === 'offline' ? t('settings.offline', statusError) : t(`settings.${status}`)}
         </p>
         {isMixedContent(server) && <p className="notice" data-tone="error">{t('settings.mixed')}</p>}
-        <label>{t('settings.relay')}
-          <input value={relay} onChange={(e) => setRelay(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://…ts.net" />
-          <small>{t('settings.relayHint')}</small>
-        </label>
         <label>{t('settings.api')}
           <input value={api} onChange={(e) => setApi(e.target.value)} inputMode="url" autoCapitalize="none" spellCheck={false} />
         </label>
@@ -103,7 +124,7 @@ export function SettingsPanel() {
           ))}
         </div>
       </section>
-      <RelaySection />
+      <ImportSection />
       <section>
         <h3>{t('reminders.title')}</h3>
         <p className="notice" data-tone={permission === 'granted' ? 'ok' : undefined}>{t(`reminders.${permission}`)}</p>

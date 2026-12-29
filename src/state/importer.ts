@@ -2,7 +2,9 @@ import { checkReading, documentItems, filePath, nameKey, namesIn, READING_SCHEMA
 import { isProperty, isWikidata, type EntityId, type Summary } from '../core/model'
 import { normalizeServerUrl } from '../core/sparql'
 import type { StoredFile } from '../core/stack'
-import { lang, pushPrepared, repository, useStore, wikidata } from './store'
+import { translator } from '../i18n'
+import type { Settings } from './settings'
+import { lang, messageOf, notify, pushPrepared, repository, useStore, wikidata } from './store'
 
 /** Types that Claude reads as they are, with the extension of the stored file. */
 const TYPES: Record<string, string> = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }
@@ -11,22 +13,43 @@ export const MAX_SIZE = 25e6
 const MODEL = 'claude-opus-5-6'
 
 /** Address of the relay; when the graph goes through the Docker site ("…/db"), it is there too. */
-export function relayUrl(path: string): string {
+function relayUrl(path: string): string {
   const { relay, server } = useStore.getState().settings
   const base = relay.trim() ? normalizeServerUrl(relay) : normalizeServerUrl(server).match(/^(.*)\/db$/)?.[1] ?? ''
   return `${base}/relay/${path}`
 }
-export interface RelayStatus {
+/** With a user and a password on this device, ownCloud is asked directly, without the relay. */
+export const isDirect = ({ cloudUser, cloudPassword }: Settings) => !!cloudUser && !!cloudPassword
+
+/** Where a file is, and what to send to be let in. */
+function fileAccess(path: string): { url: string; headers: Record<string, string> } {
+  const { settings } = useStore.getState()
+  if (!isDirect(settings)) return { url: relayUrl(`files/${path}`), headers: {} }
+  const folder = settings.cloudFolder.split('/').filter(Boolean).map(encodeURIComponent).join('/')
+  const login = new TextEncoder().encode(`${settings.cloudUser}:${settings.cloudPassword}`)
+  return {
+    url: `${normalizeServerUrl(settings.cloudUrl)}/remote.php/webdav/${folder}/${path}`,
+    headers: { Authorization: `Basic ${btoa(String.fromCharCode(...login))}` },
+  }
+}
+const t: ReturnType<typeof translator> = (key, ...args) => translator(lang())(key, ...args)
+export const fileUrl = (path: string) => fileAccess(path).url
+
+export interface ImportAccess {
   claude: boolean
   files: boolean
 }
-export async function relayStatus(): Promise<RelayStatus | undefined> {
+/** What can be used, with the keys of this device first and the relay for the rest. */
+export async function importAccess(): Promise<ImportAccess> {
+  const { settings } = useStore.getState()
+  const own = { claude: !!settings.claudeKey, files: isDirect(settings) }
+  if (own.claude && own.files) return own
   try {
     const res = await fetch(relayUrl('status'), { signal: AbortSignal.timeout(8000) })
     const { claude, files } = await res.json()
-    return res.ok ? { claude: claude === true, files: files === true } : undefined
+    return { claude: own.claude || (res.ok && claude === true), files: own.files || (res.ok && files === true) }
   } catch {
-    return undefined
+    return own
   }
 }
 
@@ -69,10 +92,11 @@ async function shrink(file: File, longest = 2400): Promise<Blob> {
 export async function readDocument(file: File, signal: AbortSignal): Promise<Reading> {
   // Loaded on first use only: most visits import nothing.
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
-  const base = relayUrl('claude')
+  const { claudeKey } = useStore.getState().settings
   const client = new Anthropic({
-    // The relay puts the real key in place of this one.
-    apiKey: 'relay', baseURL: new URL(base, location.href).href, dangerouslyAllowBrowser: true, maxRetries: 1,
+    // The key is the user's own, typed on this device; otherwise the relay puts its key in place of this word.
+    ...(claudeKey ? { apiKey: claudeKey } : { apiKey: 'relay', baseURL: new URL(relayUrl('claude'), location.href).href }),
+    dangerouslyAllowBrowser: true, maxRetries: 1,
   })
   const pdf = file.type === 'application/pdf'
   const data = await toBase64(pdf ? file : await shrink(file))
@@ -120,13 +144,42 @@ async function findAll(reading: Reading): Promise<Map<string, Found>> {
   })))
 }
 
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const { url, headers } = fileAccess(path)
+  try {
+    // Without the cookies of a session open in ownCloud, which would ask for more than a password.
+    return await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(180_000), ...init, headers: { ...headers, ...init.headers } })
+  } catch (e) {
+    // The browser does not say more when a site does not allow this one.
+    throw e instanceof TypeError ? new Error(t('import.unreachable', new URL(url, location.href).host, location.origin)) : e
+  }
+}
 async function send(path: string, method: 'PUT' | 'MKCOL', body?: Blob, type?: string) {
-  const res = await fetch(relayUrl(`files/${path}`), { method, body, headers: type ? { 'Content-Type': type } : {}, signal: AbortSignal.timeout(180_000) })
+  const res = await request(path, { method, body, headers: type ? { 'Content-Type': type } : {} })
   // "Method not allowed" on a folder means that it exists.
   if (!res.ok && !(method === 'MKCOL' && res.status === 405)) throw new Error(`ownCloud: HTTP ${res.status}`)
 }
 /** Also a way to check the address and the password: creates the main folder if needed. */
 export const checkFiles = () => send('', 'MKCOL')
+
+/** Shows a file that needs the password: a plain link could not send it. */
+export async function openFile({ path }: StoredFile) {
+  // Opened at once: after the download, the browser would take it for an unwanted window.
+  const tab = window.open('', '_blank')
+  try {
+    const res = await request(path)
+    if (!res.ok) throw new Error(`ownCloud: HTTP ${res.status}`)
+    // The type comes from the name, among those that run nothing.
+    const type = Object.keys(TYPES).find((k) => path.endsWith(`.${TYPES[k]}`))
+    if (!type) throw new Error(t('import.problem.type'))
+    const url = URL.createObjectURL(new Blob([await res.arrayBuffer()], { type }))
+    if (tab) tab.location.href = url
+    setTimeout(() => URL.revokeObjectURL(url), 600_000)
+  } catch (e) {
+    tab?.close()
+    notify(t('import.failed', messageOf(e)))
+  }
+}
 
 async function store({ file, hash }: Picked, reading: Reading): Promise<StoredFile> {
   const path = filePath(reading.title, reading.facts.find((f) => f.name === 'date')?.value, hash, TYPES[file.type])

@@ -24,7 +24,7 @@ const French = () => (
     <h3>Partir d’un modèle</h3>
     <p>Un modèle prépare une pile dont il reste à compléter quelques champs : rendez-vous, note de journal, dette, emprunt, idée, activité… Un champ facultatif laissé vide est simplement ignoré. Le modèle s’ajoute seulement à la pile : c’est toi qui l’appliques ensuite. « Enregistrer la pile comme modèle » garde ta propre pile, en choisissant ce qui sera demandé à chaque fois.</p>
     <h3>Importer un document</h3>
-    <p>« Importer un document » lit une facture, une ordonnance ou une autre pièce, en PDF ou en photo. Claude en propose une fiche et ce qui en découle : paiement, rendez-vous, traitement. Décoche ce qui est inutile, corrige les champs, puis applique la pile. Le fichier d’origine va dans ton ownCloud, et le document justifie chaque lien. L’import demande le conteneur web de Docker, configuré avec ownCloud et, pour la lecture, une clé Claude ; sans elle, remplis les champs à la main.</p>
+    <p>« Importer un document » lit une facture, une ordonnance ou une autre pièce, en PDF ou en photo. Claude en propose une fiche et ce qui en découle : paiement, rendez-vous, traitement. Décoche ce qui est inutile, corrige les champs, puis applique la pile. Le fichier d’origine va dans ton ownCloud, et le document justifie chaque lien. Saisis d’abord tes accès dans les Réglages, rubrique « Import de documents » : ils restent sur cet appareil. Sans clé Claude, remplis les champs à la main.</p>
     <h3>Réutiliser une pile</h3>
     <p>L’historique garde les dernières piles appliquées. « Réempiler » en remet une dans la pile, sans l’appliquer : tu peux la modifier avant.</p>
     <h3>Nœuds spéciaux</h3>
@@ -67,7 +67,7 @@ const English = () => (
     <h3>Start from a template</h3>
     <p>A template prepares a stack with a few fields left to fill in: appointment, journal entry, debt, borrowing, idea, activity… An optional field left empty is simply skipped. The template is only added to the stack: you apply it yourself afterwards. “Save stack as template” keeps your own stack, and lets you choose what is asked each time.</p>
     <h3>Import a document</h3>
-    <p>“Import a document” reads an invoice, a prescription or another paper, as a PDF or a photo. Claude suggests an entry for it and for what comes from it: payment, appointment, treatment. Untick what you do not need, correct the fields, then apply the stack. The original file goes to your ownCloud, and the document justifies every link. Importing requires the Docker web container, set up with ownCloud and, for reading, a Claude key; without a key, fill in the fields by hand.</p>
+    <p>“Import a document” reads an invoice, a prescription or another paper, as a PDF or a photo. Claude suggests an entry for it and for what comes from it: payment, appointment, treatment. Untick what you do not need, correct the fields, then apply the stack. The original file goes to your ownCloud, and the document justifies every link. First enter your access details in the settings, under “Document import”: they stay on this device. Without a Claude key, fill in the fields by hand.</p>
     <h3>Use a stack again</h3>
     <p>The history keeps the latest applied stacks. “Restack” puts one back in the stack without applying it, so you can change it first.</p>
     <h3>Special nodes</h3>

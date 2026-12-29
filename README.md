@@ -83,7 +83,7 @@ Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utilise
 **Importer un document** (menu Actions, Modèles ou pile vide) accepte un PDF ou une photo, 25 Mo au plus.
 
 1. Choisis le fichier. Un fichier déjà importé est reconnu à son contenu, même renommé.
-2. **Faire lire par Claude** envoie le document entier à Anthropic, via ton serveur. **Remplir à la main** saute cette étape.
+2. **Faire lire par Claude** envoie le document entier à Anthropic. **Remplir à la main** saute cette étape.
 3. Vérifie le résultat, décoche les sujets inutiles, puis **Ranger et empiler** : le fichier est copié dans ownCloud et la pile est préparée.
 4. Corrige les champs du formulaire ; ceux dont Claude doute portent « à vérifier ». Vider un champ facultatif retire son lien.
 5. **Appliquer** écrit dans le graphe, comme pour toute pile.
@@ -92,26 +92,38 @@ Le document devient un nœud (facture, ordonnance, contrat…) et chaque sujet q
 
 Supprimer le nœud ne supprime pas le fichier dans ownCloud. Un fichier rangé dont la pile n'est jamais appliquée y reste aussi.
 
-**Configuration**, sur la machine qui fait tourner Docker :
+**Configuration.** Les clés ne vont jamais dans le dépôt. Deux façons de faire, au choix :
+
+**A. Dans l'application** (suffit pour GitHub Pages, sans Docker). Dans **Réglages → Import de documents**, saisis :
+
+- la **clé Claude**, créée sur [platform.claude.com](https://platform.claude.com) : facultative et payante à l'usage, avec de préférence une clé réservée à cette application et une limite de dépense ;
+- l'**utilisateur** ownCloud et un **mot de passe d'application** (ownCloud → Paramètres → Sécurité), de préférence d'un compte dédié.
+
+« Enregistrer et vérifier » teste ownCloud. Ces accès restent dans le stockage local de ce navigateur, à saisir sur chaque appareil ; « Oublier les clés » les efface.
+
+ownCloud doit accepter les requêtes de la page. Sur ownCloud 10, ajoute l'adresse aux domaines CORS de ton compte (Paramètres → Sécurité), ou dans `config.php` :
+
+```php
+'cors.allowed-domains' => ['https://fabriceboyer.github.io'],
+```
+
+Sur ownCloud Infinite Scale, l'équivalent est la variable `OCIS_CORS_ALLOW_ORIGINS`.
+
+**B. Dans le conteneur Docker**, qui relaie alors les requêtes : les clés ne sont pas dans le navigateur, et ownCloud n'a rien à autoriser. Le fichier `.env` n'est lu que par Docker, sur sa machine ; GitHub Pages ne le voit pas.
 
 ```bash
 cp .env.example .env
 ```
 
-Renseigne dans `.env` :
-
-- `OWNCLOUD_USER` et `OWNCLOUD_PASSWORD` : de préférence un compte dédié, sinon un mot de passe d'application (ownCloud → Paramètres → Sécurité) ;
-- `ANTHROPIC_API_KEY` : clé créée sur [platform.claude.com](https://platform.claude.com), facultative et payante à l'usage. Fixe-lui une limite de dépense.
+Renseigne `OWNCLOUD_USER`, `OWNCLOUD_PASSWORD` et `ANTHROPIC_API_KEY`, puis :
 
 ```bash
 docker compose up -d --build
 ```
 
-Depuis GitHub Pages, indique ensuite l'adresse HTTPS du conteneur web dans **Réglages → Relais pour les documents**. **Vérifier la connexion** teste l'ensemble. Si l'interface vient du conteneur lui-même, il n'y a rien à saisir.
+Depuis GitHub Pages, indique l'adresse HTTPS du conteneur dans **Réglages → Relais**. Si l'interface vient du conteneur, il n'y a rien à saisir. Le conteneur doit pouvoir joindre ownCloud : si son adresse `ts.net` n'est pas résolue depuis Docker, active MagicDNS sur la machine hôte, ou donne une autre adresse dans `OWNCLOUD_URL`.
 
-Le conteneur doit pouvoir joindre ownCloud : si son adresse `ts.net` n'est pas résolue depuis Docker, active MagicDNS sur la machine hôte, ou donne une autre adresse dans `OWNCLOUD_URL`.
-
-> **Sécurité.** Clé et mot de passe restent dans le conteneur, qui les ajoute aux requêtes. Mais quiconque atteint le conteneur peut lire les documents dont il connaît l'adresse, en ajouter et consommer la clé : garde-le privé, comme le graphe. Les autres sites web sont refusés ; `KNL_APP_ORIGIN` désigne le seul site extérieur autorisé.
+> **Sécurité.** Avec A, qui utilise ton navigateur déverrouillé peut lire les clés ; tes autres sites publiés sous `fabriceboyer.github.io` partagent aussi ce stockage. Avec B, quiconque atteint le conteneur peut utiliser la clé, ajouter des documents et lire ceux dont il connaît l'adresse : garde-le privé, comme le graphe. Les autres sites web y sont refusés ; `KNL_APP_ORIGIN` désigne le seul site extérieur autorisé.
 
 ### Réutiliser une pile appliquée
 
