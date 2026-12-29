@@ -35,6 +35,14 @@ interface Toast {
   key: number
 }
 
+/** A reminder on screen. */
+interface Alert {
+  key: string
+  node: EntityId
+  label: string
+  text: string
+}
+
 interface State {
   settings: Settings
   status: 'connecting' | 'online' | 'offline'
@@ -59,6 +67,7 @@ interface State {
   /** Slot to focus when the completion sheet opens. */
   slotFocus: string | null
   toast: Toast | null
+  alerts: Alert[]
   searchText: string
   /** Increases when the search field must take the focus. */
   searchFocus: number
@@ -94,6 +103,7 @@ export const useStore = create<State>()(() => ({
   sheet: null,
   slotFocus: null,
   toast: null,
+  alerts: [],
   searchText: '',
   searchFocus: 0,
   trail: [],
@@ -153,7 +163,7 @@ async function flushSummaries() {
     }
   }
   await Promise.all([
-    load(personal, (l) => repo.summaries(l)),
+    load(personal, (l) => repo.summaries(l, true)),
     // Offline, the copies kept in the personal graph still give readable names.
     load(remote, (l) => wikidata.summaries(l).catch(() => repo.summaries(l))),
   ])
@@ -161,8 +171,8 @@ async function flushSummaries() {
 export function rememberDrafts(items: StackItem[]) {
   const drafts = items.flatMap((i) => {
     if (i.kind !== 'entity' || !i.draft) return []
-    const { label, description, lang, labels, descriptions } = i.draft
-    return [{ id: i.entity, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
+    const { label, description, lang, labels, descriptions, auto } = i.draft
+    return [{ id: i.entity, auto, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
   })
   if (drafts.length) {
     drafts.forEach((d) => requested.add(d.id))
@@ -177,7 +187,7 @@ export async function loadEntity(id: EntityId): Promise<Entity | undefined> {
     if (entity && !get().summaries[id]) rememberSummaries([{ id, labels: entity.labels, descriptions: entity.descriptions }])
     return entity
   }
-  const summary = get().summaries[id] ?? (await repo.summaries([id]))[0]
+  const summary = get().summaries[id] ?? (await repo.summaries([id], true))[0]
   return summary && { ...summary, aliases: {}, claims: [] }
 }
 
@@ -286,7 +296,7 @@ export function updateSettings(patch: Partial<Settings>) {
     requested.clear()
     set({
       status: 'connecting', items: [], past: [], future: [], removed: [], check: null, summaries: {},
-      favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, person: ME, revision: get().revision + 1,
+      favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, person: ME, alerts: [], revision: get().revision + 1,
     })
     void sync()
   }
@@ -756,15 +766,18 @@ export async function refreshInterface() {
   location.replace(`${page}?${REFRESH}=${Date.now()}${location.hash}`)
 }
 
+export function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /** Downloads both the knowledge and the app state, as standard N-Quads. */
 export async function exportGraph() {
   try {
     const res = await fetch(`${normalizeServerUrl(get().settings.server)}/store`, { headers: { Accept: 'application/n-quads' } })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const url = URL.createObjectURL(await res.blob())
-    const a = Object.assign(document.createElement('a'), { href: url, download: `knl-${new Date().toISOString().slice(0, 10)}.nq` })
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    download(await res.blob(), `knl-${new Date().toISOString().slice(0, 10)}.nq`)
   } catch (e) {
     notify(t('stack.failed', messageOf(e)))
   }

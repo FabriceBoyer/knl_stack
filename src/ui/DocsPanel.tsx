@@ -27,6 +27,10 @@ const French = () => (
     <h3>Vues : calendrier, journal, personnes</h3>
     <p>Le panneau « Vues » montre ton graphe sous un angle choisi en haut. Le calendrier montre tes rendez-vous par mois, semaine, jour ou en planning. Touche une heure libre pour y préparer un rendez-vous, ou un rendez-vous pour l’ouvrir. Le journal rassemble tout ce qui est lié à chaque jour, le plus récent en haut : notes, rendez-vous, dépenses, échéances… Une nouvelle note ou un nouveau rendez-vous apparaît une fois la pile appliquée.</p>
     <p>La vue « Personnes » rassemble ce qui est connu de quelqu’un : idées, activités, rendez-vous, dettes… Elle s’ouvre sur toi ; « Changer » mène aux autres. Ta page montre aussi tout ce qui n’est attribué à personne.</p>
+    <h3>Rappels</h3>
+    <p>Ajoute un ou plusieurs rappels en créant un rendez-vous, ou plus tard depuis sa sélection. Ils s’affichent tant que l’application est ouverte, même en arrière-plan. Pour être prévenu application fermée, « Vers l’agenda » copie le rendez-vous et ses rappels dans l’agenda du téléphone.</p>
+    <h3>Auto-description</h3>
+    <p>La description de tes objets commence par tes mots et continue avec leurs liens sortants. Décoche « Auto-description » dans « Modifier » pour ne garder que ton texte.</p>
     <h3>Se déplacer</h3>
     <ul>
       <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
@@ -63,6 +67,10 @@ const English = () => (
     <h3>Views: calendar, journal, people</h3>
     <p>The “Views” panel shows your graph from an angle chosen at the top. The calendar shows your appointments by month, week, day or as a schedule. Tap a free time to prepare an appointment there, or an appointment to open it. The journal gathers everything linked to each day, latest first: entries, appointments, expenses, due dates… A new entry or appointment appears once the stack is applied.</p>
     <p>The “People” view gathers what is known about someone: ideas, activities, appointments, debts… It opens on you; “Change” leads to the others. Your page also shows everything that is not attributed to anyone.</p>
+    <h3>Reminders</h3>
+    <p>Add one or more reminders when you create an appointment, or later from its selection. They show while the application is open, even in the background. To be told when it is closed, “To calendar app” copies the appointment and its reminders to the phone’s calendar.</p>
+    <h3>Auto-description</h3>
+    <p>The description of your objects starts with your words and goes on with their outgoing links. Untick “Auto-description” in “Edit” to keep your text only.</p>
     <h3>Move around</h3>
     <ul>
       <li>Swipe left or right, or use the bottom arrows, to change panel.</li>

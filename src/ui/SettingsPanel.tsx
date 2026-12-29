@@ -1,7 +1,8 @@
-import { Check, Download, RotateCw, Trash2 } from 'lucide-react'
+import { Bell, CalendarArrowDown, Check, Download, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
 import { DEFAULTS, PALETTES } from '../state/settings'
+import { askNotifications, exportCalendar, notificationPermission, testNotification } from '../state/reminders'
 import { clearHistory, exportGraph, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
 import { useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
@@ -16,6 +17,7 @@ export function SettingsPanel() {
   const lang = useLang()
   const { settings, status, statusError, summaries } = useStore()
   const [server, setServer] = useState(settings.server)
+  const [permission, setPermission] = useState(notificationPermission)
   const [api, setApi] = useState(settings.api)
   const [sparql, setSparql] = useState(settings.sparql)
   const [count, setCount] = useState(0)
@@ -70,6 +72,14 @@ export function SettingsPanel() {
             </button>
           ))}
         </div>
+      </section>
+      <section>
+        <h3>{t('reminders.title')}</h3>
+        <p className="notice" data-tone={permission === 'granted' ? 'ok' : undefined}>{t(`reminders.${permission}`)}</p>
+        {permission === 'default' && <button className="button" data-tone="view" onClick={() => void askNotifications().then(setPermission)}><Bell />{t('reminders.allow')}</button>}
+        {permission === 'granted' && <button className="button" onClick={() => void testNotification()}><Bell />{t('reminders.test')}</button>}
+        <button className="button" disabled={status !== 'online'} onClick={() => void exportCalendar()}><CalendarArrowDown />{t('action.exportCalendar')}</button>
+        <small>{t('reminders.hint')}</small>
       </section>
       <section>
         <h3>{t('settings.interface')}</h3>

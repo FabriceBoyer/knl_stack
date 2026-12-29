@@ -165,13 +165,17 @@ export class Repository {
   }
 
   /** Labels stored in the personal graph, for personal nodes and referenced Wikidata entities alike. */
-  async summaries(ids: EntityId[]): Promise<Summary[]> {
+  async summaries(ids: EntityId[], withLinks = false): Promise<Summary[]> {
     if (!ids.length) return []
-    const rows = await this.select(`SELECT ?e ?p ?text WHERE {
-      VALUES ?e { ${[...new Set(ids)].map(iri).join(' ')} }
-      VALUES ?p { rdf:type rdfs:label schema:description }
-      ?e ?p ?text
-    }`)
+    const values = [...new Set(ids)].map(iri).join(' ')
+    const [rows, links] = await Promise.all([
+      this.select(`SELECT ?e ?p ?text WHERE {
+        VALUES ?e { ${values} }
+        VALUES ?p { rdf:type rdfs:label schema:description knl:autoDescription }
+        ?e ?p ?text
+      }`),
+      withLinks ? this.select(`SELECT ?e ?p ?o WHERE { VALUES ?e { ${values} } ?st knl:subject ?e ; knl:property ?p ; knl:object ?o } ORDER BY ?e ?p ?o`) : [],
+    ])
     const found = new Map<EntityId, Summary>()
     for (const r of rows) {
       const id = idOf(r.e!.value)!
@@ -180,6 +184,12 @@ export class Repository {
       const kind = r.p!.value
       if (kind.endsWith('label')) s.labels[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
       else if (kind.endsWith('description')) s.descriptions[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
+      else if (kind.endsWith('autoDescription') && r.text!.value === 'false') s.auto = false
+    }
+    for (const r of links) {
+      const [id, p, o] = [r.e, r.p, r.o].map((x) => idOf(x!.value))
+      const s = id && found.get(id)
+      if (s && p && o) s.links = [...(s.links ?? []), { p, o }]
     }
     return [...found.values()]
   }
@@ -204,7 +214,7 @@ export class Repository {
     const s = iri(id)
     return quadsFrom(
       await this.select(`SELECT ?s ?p ?o WHERE {
-        VALUES ?s { ${s} } VALUES ?p { rdfs:label schema:description } ?s ?p ?o }`),
+        VALUES ?s { ${s} } VALUES ?p { rdfs:label schema:description knl:autoDescription } ?s ?p ?o }`),
     )
   }
 
@@ -227,7 +237,7 @@ export class Repository {
     const x = iri(id)
     const [links, own, cited, app] = await Promise.all([
       this.statementsAbout(id).then((l) => this.statementQuads(l)),
-      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated rdf:value knl:unit } ?s ?p ?o }`),
+      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated rdf:value knl:unit knl:autoDescription } ?s ?p ?o }`),
       this.select(`SELECT DISTINCT ?s ?p ?o WHERE {
         ?ref a wikibase:Reference ; pr:P248 ${x} .
         { ?ref ?p ?o BIND(?ref AS ?s) } UNION { ?s ?p ?ref BIND(?ref AS ?o) }

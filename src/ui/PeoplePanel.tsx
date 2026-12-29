@@ -18,12 +18,13 @@ export function PeoplePanel() {
   return person ? <Person key={person} id={person} /> : <People />
 }
 
+const HUMAN = ['P31']
 /** "Me" has a name even before its node exists. */
 function useName(id: EntityId) {
   const t = useT()
   const known = useStore((s) => !!s.summaries[id])
-  const texts = useTexts(id)
-  return id === ME && !known ? { label: t('slots.me'), description: '', known } : { ...texts, known }
+  const texts = useTexts(id, HUMAN)
+  return id === ME && !known ? { label: t('slots.me'), description: '', own: '', known } : { ...texts, known }
 }
 
 function People() {
@@ -72,7 +73,7 @@ function PersonRow({ id }: { id: EntityId }) {
 
 function Person({ id }: { id: EntityId }) {
   const t = useT()
-  const { label, description, known } = useName(id)
+  const { label, own: description, known } = useName(id)
   const links = usePersonal('views', () => repository().around(id))
   const page = useMemo(() => readPerson(id, links.data ?? []), [id, links.data])
   const empty = !page.facts.length && !page.groups.length
@@ -122,11 +123,13 @@ function Group({ title, items }: { title: string; items: PersonItem[] }) {
   )
 }
 
+/** Already in the title of the group, or in the first line. */
+const SHOWN = ['P31', 'P585', 'P580', 'Rstarttime', 'Rduedate', 'Ramount']
 /** When and how it concerns the person, then what it is. */
 function ItemRow({ item }: { item: PersonItem }) {
   const t = useT()
   const f = useFormat()
-  const { label, description } = useTexts(item.node)
+  const { label, description } = useTexts(item.node, [...SHOWN, ...item.roles])
   const roles = useLabels(item.roles)
   const amounts = useLabels(item.amounts)
   const day = item.day && `${item.day.getFullYear() === new Date().getFullYear() ? f.short(item.day) : f.date(item.day)}${item.timed ? ` ${f.time(item.day)}` : ''}`

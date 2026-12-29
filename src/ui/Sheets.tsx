@@ -1,12 +1,13 @@
 import { Search } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { fold, pickText } from '../core/model'
+import { describeLinks, joinDescription } from '../core/describe'
+import { fold, isProperty, pickText } from '../core/model'
 import { ACTIONS, isEnabled, runAction, templateActions, type Action, type Category } from '../state/actions'
 import { currentSelection, pushEdit, pushNew, show, useStore } from '../state/store'
 import { arrowNavigation, useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
 import { Sheet } from './Sheet'
-import { SaveTemplateSheet, SlotsSheet, TemplatesSheet, ValueSheet } from './TemplateSheets'
+import { AutoDescription, SaveTemplateSheet, SlotsSheet, TemplatesSheet, ValueSheet } from './TemplateSheets'
 
 const hasKeyboard = () => matchMedia('(hover: hover) and (pointer: fine)').matches
 
@@ -67,19 +68,22 @@ function NodeForm({ mode }: { mode: 'create' | 'edit' }) {
   const [initial] = useState(() => {
     const s = useStore.getState()
     const id = currentSelection(s)
-    if (mode === 'create' || !id) return { id: undefined, label: s.searchText.trim(), description: '' }
+    if (mode === 'create' || !id) return { id: undefined, label: s.searchText.trim(), description: '', auto: true, links: [] }
     const summary = s.summaries[id]
-    return { id, label: pickText(summary?.labels, lang) ?? '', description: pickText(summary?.descriptions, lang) ?? '' }
+    return { id, label: pickText(summary?.labels, lang) ?? '', description: pickText(summary?.descriptions, lang) ?? '', auto: summary?.auto !== false, links: summary?.links ?? [] }
   })
   const [kind, setKind] = useState<'node' | 'property'>('node')
   const [label, setLabel] = useState(initial.label)
   const [description, setDescription] = useState(initial.description)
+  const [auto, setAuto] = useState(initial.auto)
+  const deduced = useStore((s) => describeLinks(initial.links, s.summaries, lang))
+  const node = initial.id ? !isProperty(initial.id) : kind === 'node'
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => input.current?.focus(), [])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const text = { label: label.trim(), description: description.trim(), lang }
+    const text = { label: label.trim(), description: description.trim(), lang, ...(node && !auto && { auto: false as const }) }
     if (!text.label) return
     if (initial.id) pushEdit(initial.id, text)
     else pushNew(kind, text)
@@ -91,6 +95,7 @@ function NodeForm({ mode }: { mode: 'create' | 'edit' }) {
         {mode === 'create' && <Segments value={kind} onChange={setKind} label={t('form.kind')} options={[['node', 'form.node'], ['property', 'form.property']]} />}
         <label>{t('form.label')}<input ref={input} required value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" enterKeyHint="next" /></label>
         <label>{t('form.description')}<input value={description} onChange={(e) => setDescription(e.target.value)} autoComplete="off" enterKeyHint="done" /><small>{t('form.descriptionHint')}</small></label>
+        {node && <AutoDescription value={auto} onChange={setAuto} preview={deduced && joinDescription(description, deduced)} />}
         <button className="button" data-primary disabled={!label.trim()}>{t(mode === 'create' ? 'form.submitCreate' : 'form.submitEdit')}</button>
       </form>
     </Sheet>

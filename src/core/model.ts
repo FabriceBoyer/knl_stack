@@ -11,6 +11,14 @@ export interface Summary {
   id: EntityId
   labels: Texts
   descriptions: Texts
+  /** Personal nodes only: their own links, from which the rest of the description is deduced. */
+  links?: Link[]
+  /** Set when the user wants their own words only. */
+  auto?: false
+}
+export interface Link {
+  p: EntityId
+  o: EntityId
 }
 
 export interface Claim {

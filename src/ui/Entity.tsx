@@ -3,10 +3,10 @@ import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, type Claim, type EntityId, type LinkRow } from '../core/model'
 import { isDraft, loadEntity, pushEntity, pushStatement, select, toggleFavorite, useStore } from '../state/store'
 import { imageUrl, readableFacts } from './facts'
-import { useLang, useLoad, useT, useTexts } from './hooks'
+import { useLabel, useLang, useLoad, useT, useTexts } from './hooks'
 
 export function Label({ id }: { id: EntityId }) {
-  return <>{useTexts(id).label}</>
+  return <>{useLabel(id)}</>
 }
 
 /** Shape tells node from property; a filled mark means the entity is personal. */
@@ -88,7 +88,8 @@ interface RowProps {
 /** First press unfolds the details, second press selects. */
 export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
   const t = useT()
-  const { label, description } = useTexts(id)
+  // The link is shown above the name already.
+  const { label, description } = useTexts(id, link?.s === id ? [link.p] : undefined)
   return (
     <li className="row" data-open={open || undefined} data-mine={link?.statement ? true : undefined}>
       <div className="row-line">

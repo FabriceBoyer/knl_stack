@@ -8,9 +8,11 @@ import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
 import { expectsOperation, expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
-import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
+import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, dueReminders, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
+import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
+import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { readPerson } from '../src/core/people'
-import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
+import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
 
@@ -516,6 +518,75 @@ describe('people', () => {
     expect(groups.map((g) => [g.name, g.items.map((i) => i.node)])).toEqual([
       ['appointments', ['Nsoon', 'Nweekly', 'Nfar', 'Nrecent', 'Nold']], ['tasks', ['Nlate', 'Nnext', 'Nsomeday']],
     ])
+  })
+})
+
+describe('deduced descriptions', () => {
+  it('goes on from the own words with the links', () => {
+    const names = { ...Object.fromEntries(['P31', 'P710', 'Q5', 'Nb', 'Nc'].map((id) => [id, summary(id)])) }
+    const links = [{ p: 'P710', o: 'Nb' }, { p: 'P710', o: 'Nc' }, { p: 'P31', o: 'Q5' }, { p: 'P999', o: 'Nb' }]
+    expect(describeLinks(links, names, 'fr')).toBe('Nom Q5 · Nom P710 : Nom Nb, Nom Nc')
+    expect(describeLinks(links, names, 'en', ['P31'])).toBe('Label P710: Label Nb, Label Nc')
+    expect(describedBy(links)).toEqual(['Q5', 'P710', 'Nb', 'Nc', 'P999', 'Nb'])
+    expect([joinDescription('Ami', 'idée'), joinDescription('Fini.', 'idée'), joinDescription('', 'idée'), joinDescription('Ami', '')]).toEqual(['Ami · idée', 'Fini. Idée', 'idée', 'Ami'])
+  })
+  it('is on unless refused, and the choice can be changed and undone', async () => {
+    await apply(draft('Na', 'A'), e('P31'), e('Q5'), op('addLink'))
+    const read = async () => (await repo.summaries(['Na'], true))[0]
+    expect(await read()).toMatchObject({ links: [{ p: 'P31', o: 'Q5' }] })
+    expect((await read()).auto).toBeUndefined()
+    const edit = (auto?: false): StackItem => ({ id: `i${n++}`, kind: 'op', op: 'editNode', text: { label: 'A', description: '', lang: 'fr', auto } })
+    const before = client.dump()
+    const check = await checkStack([e('Na'), edit(false)], repo, wikidata)
+    const changes = await buildChanges(check, repo, wikidata)
+    await client.update(toUpdate(changes))
+    expect((await read()).auto).toBe(false)
+    await client.update(toUpdate(invert(changes)))
+    expect(client.dump()).toEqual(before)
+    await apply(e('Na'), edit(false))
+    await apply(e('Na'), edit())
+    expect((await read()).auto).toBeUndefined()
+    await apply(e('Na'), edit(false))
+    await apply(e('Na'), op('deleteNode'))
+    expect(client.dump().filter((q) => q.includes('autoDescription'))).toEqual([])
+  })
+})
+
+describe('reminders', () => {
+  const l = (node: string, property: string, value?: string, target = 'Nx'): DatedLink => ({ node, property, target, value })
+  const day = (d: number, h = 0, min = 0) => new Date(2026, 11, d, h, min)
+  it('gives each delay a typed value that reads back', async () => {
+    for (const m of [...REMINDERS, 45, 2880]) expect(durationMinutes(reminderNode(m).text.value!.text)).toBe(m)
+    expect(durationMinutes('soon')).toBeUndefined()
+    let items = instantiate(BUILT_IN.find((x) => x.id === 'rdv')!, 'fr', day(30, 12, 30))
+    const fill = (name: string, entity: string, text: object) => { items = fillSlot(items, items.map((i) => slotOf(i)?.key).find((k) => k?.endsWith(`/${name}`))!, { entity, draft: { label: 'x', description: '', lang: 'fr', ...text } }) }
+    fill('node', 'Nlunch', {})
+    fill('reminder', 'Nr60', reminderNode(60).text)
+    await apply(...items)
+    const [a] = readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))
+    expect(a.reminders).toEqual([60])
+    expect(dueReminders([a], day(30, 11, 29), day(30, 11, 30))).toHaveLength(1)
+    expect(dueReminders([a], day(30, 11, 30), day(30, 12))).toHaveLength(0)
+  })
+  it('follows repetitions, whole days, and tells late ones once', () => {
+    const weekly = readAppointments([l('Nw', 'P585', '2020-01-01'), l('Nw', 'Rstarttime', '08:00:00'), l('Nw', 'P2257', undefined, 'Q23387'), l('Nw', 'Rreminder', 'P7D'), l('Nw', 'Rreminder', 'PT15M')])
+    expect(dueReminders(weekly, day(29, 12), day(30, 12)).map((o) => o.start)).toEqual([day(30, 8), new Date(2027, 0, 6, 8)])
+    const whole = readAppointments([l('Nd', 'P585', '2026-12-30'), l('Nd', 'Rreminder', 'P1D'), l('Nd', 'Rreminder', 'PT0S')])
+    expect(dueReminders(whole, day(29, 8, 59), day(29, 9))).toHaveLength(1)
+    expect(dueReminders(whole, day(29, 9), day(30, 8, 59))).toHaveLength(0)
+    expect(dueReminders(whole, day(28), day(31))).toHaveLength(1)
+  })
+  it('exports alarms, repetitions and safe texts', () => {
+    const list = readAppointments([
+      l('Na', 'P585', '2026-12-30'), l('Na', 'Rstarttime', '12:30:00'), l('Na', 'Rendtime', '14:00:00'), l('Na', 'Rreminder', 'PT15M'),
+      l('Nb', 'P585', '2026-12-30'), l('Nb', 'Rreminder', 'P1D'), l('Nb', 'P2257', undefined, 'Q23387'), l('Nb', 'P582', '2027-02-01'),
+    ])
+    const file = toCalendarFile(list, () => ({ label: 'Déjeuner, puis; café', description: 'é'.repeat(60) + '\nfin' }))
+    const flat = file.replaceAll('\r\n ', '')
+    for (const line of ['DTSTART:20261230T123000', 'DTEND:20261230T140000', 'TRIGGER:-PT15M', 'SUMMARY:Déjeuner\\, puis\\; café', 'DTSTART;VALUE=DATE:20261230', 'DTEND;VALUE=DATE:20261231', 'RRULE:FREQ=WEEKLY;UNTIL=20270201', 'TRIGGER:-PT900M']) expect(flat).toContain(`\r\n${line}\r\n`)
+    expect(flat).toContain('é\\nfin')
+    expect(file.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)).toBe(true)
+    expect([day(30, 13), day(31), new Date(2027, 1, 3)].map((now) => list.filter((a) => isUpcoming(a, now)).map((a) => a.node))).toEqual([['Na', 'Nb'], ['Nb'], []])
   })
 })
 

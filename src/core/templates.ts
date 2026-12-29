@@ -17,6 +17,7 @@ const own = (id: EntityId, fr: string, en: string, descriptionFr: string, descri
 export const VOCABULARY: Record<EntityId, NodeText> = Object.fromEntries([
   own('Rstarttime', 'heure de début', 'start time', 'heure à laquelle commence l’événement, le jour de sa date', 'time at which the event starts, on its date'),
   own('Rendtime', 'heure de fin', 'end time', 'heure à laquelle se termine l’événement', 'time at which the event ends'),
+  own('Rreminder', 'rappel', 'reminder', 'délai avant l’événement auquel prévenir', 'time before the event at which to give notice'),
   own('Rcreditor', 'créancier', 'creditor', 'personne à qui la dette est due', 'person the debt is owed to'),
   own('Rdebtor', 'débiteur', 'debtor', 'personne qui doit rembourser', 'person who must pay back'),
   own('Ramount', 'montant', 'amount', 'somme d’argent concernée', 'sum of money involved'),
@@ -54,9 +55,11 @@ const today = slot('date', 'date', 'Date', 'Date', { auto: true })
 const startTime = slot('startTime', 'time', 'Heure', 'Time', { auto: true, optional: true })
 const subject = slot('subject', 'entity', 'Sujet lié', 'Related subject', { optional: true, many: true })
 
+const reminder = slot('reminder', 'reminder', 'Rappel', 'Reminder', { optional: true, many: true })
+
 export const BUILT_IN: Template[] = [
   template('rdv', 'Rendez-vous simple', 'Simple appointment', slot('node', 'new', 'Rendez-vous', 'Appointment'), [
-    ['P31', 'Q2380882'], ['P585', today], ['Rstarttime', startTime],
+    ['P31', 'Q2380882'], ['P585', today], ['Rstarttime', startTime], ['Rreminder', reminder],
   ]),
   template('rdvfull', 'Rendez-vous détaillé', 'Detailed appointment', slot('node', 'new', 'Motif', 'Reason', { long: true }), [
     ['P31', 'Q2380882'],
@@ -64,9 +67,13 @@ export const BUILT_IN: Template[] = [
     ['Rstarttime', startTime],
     ['Rendtime', slot('endTime', 'time', 'Heure de fin', 'End time', optional)],
     ['P582', slot('end', 'date', 'Dernier jour', 'Last day', optional)],
+    ['Rreminder', reminder],
     ['P276', place], ['P710', who],
     ['P2257', slot('every', 'entity', 'Récurrence : chaque', 'Repeats every', { optional: true, options: ['Q573', 'Q23387', 'Q5151', 'Q577'] })],
     ['P921', subject],
+  ]),
+  template('reminder', 'Rappel d’un rendez-vous', 'Appointment reminder', slot('event', 'entity', 'Rendez-vous', 'Appointment'), [
+    ['Rreminder', slot('when', 'reminder', 'Rappel', 'Reminder', { many: true })],
   ]),
   template('journal', 'Note de journal', 'Journal entry',
     slot('node', 'new', 'Note', 'Entry', { long: true, prefill: { fr: 'Journal du {date}', en: 'Journal, {date}' } }), [
@@ -197,6 +204,7 @@ export function slotFor(i: StackItem & { kind: 'entity' }, label: string, lang: 
   if (/^Nd\d{8}$/.test(i.entity)) return { key, name: { fr: 'Date', en: 'Date' }, type: 'date', auto: true }
   if (/^Nh\d{4}$/.test(i.entity)) return { key, name: { fr: 'Heure', en: 'Time' }, type: 'time', auto: true }
   if (/^Nt\d{12}$/.test(i.entity)) return { key, name: { fr: 'Date et heure', en: 'Date and time' }, type: 'dateTime', auto: true }
+  if (/^Nr\d{1,6}$/.test(i.entity)) return { key, name: { fr: 'Rappel', en: 'Reminder' }, type: 'reminder' }
   if (/^Na\d+[a-z]{3}$/.test(i.entity)) return { key, name: { fr: 'Montant', en: 'Amount' }, type: 'amount' }
   if (isProperty(i.entity)) return { key, name, type: 'property' }
   return { key, name, type: i.draft && isPersonal(i.entity) ? 'new' : 'entity' }

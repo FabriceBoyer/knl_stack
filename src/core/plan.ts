@@ -58,10 +58,11 @@ const texts = (s: string, p: string, list: Texts): Quad[] =>
 const textQuads = (s: string, t: NodeText): Quad[] => [
   ...texts(s, 'rdfs:label', t.labels ?? { [t.lang]: t.label }),
   ...texts(s, 'schema:description', t.descriptions ?? { [t.lang]: t.description }),
+  ...(t.auto === false ? [{ s, p: 'knl:autoDescription', o: literal('false', 'xsd:boolean') }] : []),
 ]
 
 const DATATYPES: Record<ValueType, string> = {
-  date: 'xsd:date', time: 'xsd:time', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral',
+  date: 'xsd:date', time: 'xsd:time', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral', duration: 'xsd:dayTimeDuration',
 }
 function valueQuads(s: string, value: NodeText['value']): Quad[] {
   if (!value) return []

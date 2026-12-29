@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Command } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { action, runAction } from '../state/actions'
 import { neighbour, PANELS, reconnect, settleOn, show, useStore, type PanelId } from '../state/store'
+import { Alerts } from './Alerts'
 import { DocsPanel } from './DocsPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { useT } from './hooks'
@@ -146,6 +147,7 @@ export function App() {
           <button onClick={() => show('settings')}>{t('status.configure')}</button>
         </div>
       )}
+      <Alerts />
       <Toast />
       <Carousel />
       <Toolbar />

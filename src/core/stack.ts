@@ -7,16 +7,18 @@ export interface NodeText {
   /** Texts known in several languages; they replace "label" and "description". */
   labels?: Texts
   descriptions?: Texts
+  /** The description is not completed from the links. */
+  auto?: false
   /** Machine-readable value of a date, an amount or a position. */
   value?: { type: ValueType; text: string; unit?: EntityId }
 }
-export type ValueType = 'date' | 'time' | 'dateTime' | 'decimal' | 'point'
+export type ValueType = 'date' | 'time' | 'dateTime' | 'decimal' | 'point' | 'duration'
 
 /** A place to fill in. Items that share a key are filled together. */
 export interface Slot {
   key: string
   name: Texts
-  type: 'new' | 'date' | 'time' | 'dateTime' | 'amount' | 'entity' | 'property'
+  type: 'new' | 'date' | 'time' | 'dateTime' | 'amount' | 'reminder' | 'entity' | 'property'
   /** When left empty, the operation that uses it is skipped. */
   optional?: boolean
   /** Filled with the current date or time when the template is used. */

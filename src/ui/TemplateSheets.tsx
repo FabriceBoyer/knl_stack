@@ -1,7 +1,7 @@
 import { LayoutTemplate, ListPlus, MapPin, Plus, Search, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { isProperty, newEntityId, pickText, type EntityId } from '../core/model'
-import { amountNode, CURRENCIES, dateNode, dateTimeNode, me, timeNode, toDateInput, toDateTimeInput, toTimeInput, type Currency, type SpecialNode } from '../core/special'
+import { amountNode, CURRENCIES, dateNode, dateTimeNode, me, REMINDERS, reminderNode, timeNode, toDateInput, toDateTimeInput, toTimeInput, type Currency, type SpecialNode } from '../core/special'
 import type { NodeText, Slot, StackItem } from '../core/stack'
 import { BUILT_IN, repeatSlot, slotFor, slotOf, toTemplateItems, VOCABULARY, type Template } from '../core/templates'
 import { runAction, templateActions } from '../state/actions'
@@ -55,11 +55,23 @@ interface FieldProps {
   focus: boolean
 }
 
+export function AutoDescription({ value, onChange, preview }: { value: boolean; onChange: (v: boolean) => void; preview?: string }) {
+  const t = useT()
+  return (
+    <div className="auto-description">
+      <label className="check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>{t('form.auto')}<small>{t('form.autoHint')}</small></span></label>
+      {value && preview && <p className="notice">{preview}</p>}
+    </div>
+  )
+}
+
 function TextField({ slot, value, focus, labelId }: FieldProps & { labelId: string }) {
   const t = useT()
   const lang = useLang()
-  const update = (label: string, description: string) =>
-    fill(slot.key, label.trim() ? { entity: value?.entity ?? newEntityId('node'), draft: { label, description, lang } } : undefined, `text/${slot.key}`)
+  const update = (label: string, description: string, auto = shownAuto) =>
+    fill(slot.key, label.trim() ? { entity: value?.entity ?? newEntityId('node'), draft: { label, description, lang, ...(!auto && { auto: false as const }) } } : undefined, `text/${slot.key}`)
+  const [pendingAuto, setPendingAuto] = useState(true)
+  const shownAuto = value?.draft ? value.draft.auto !== false : pendingAuto
   // A description typed before the name waits here until there is a node to hold it.
   const [pending, setPending] = useState('')
   const description = value?.draft?.description ?? pending
@@ -67,15 +79,24 @@ function TextField({ slot, value, focus, labelId }: FieldProps & { labelId: stri
     <>
       <input aria-labelledby={labelId} autoFocus={focus} value={value?.draft?.label ?? ''} autoComplete="off" enterKeyHint="next"
         onChange={(e) => {
-          if (!e.target.value.trim()) setPending(description)
+          if (!e.target.value.trim()) {
+            setPending(description)
+            setPendingAuto(shownAuto)
+          }
           update(e.target.value, description)
         }} />
       {slot.long && (
+        <>
         <textarea aria-label={t('slots.details')} placeholder={t('slots.details')} rows={3} value={description}
           onChange={(e) => {
             setPending(e.target.value)
             if (value) update(value.draft?.label ?? '', e.target.value)
           }} />
+        <AutoDescription value={shownAuto} onChange={(auto) => {
+          setPendingAuto(auto)
+          if (value) update(value.draft?.label ?? '', description, auto)
+        }} />
+        </>
       )}
     </>
   )
@@ -108,6 +129,23 @@ function TimeField({ slot, value, focus, labelId }: FieldProps & { labelId: stri
         if (node) fill(slot.key, { entity: node.id, draft: node.text }, `date/${slot.key}`)
         else if (!e.target.value && !e.target.validity.badInput) fill(slot.key, undefined, `date/${slot.key}`)
       }} />
+  )
+}
+
+/** The usual delays, and the current one when it is another. */
+function ReminderField({ slot, value, focus, labelId }: FieldProps & { labelId: string }) {
+  const t = useT()
+  const lang = useLang()
+  const current = value?.entity.match(/^Nr(\d+)$/)?.[1]
+  const choices = [...new Set([...REMINDERS, ...(current ? [Number(current)] : [])])].sort((a, b) => a - b)
+  return (
+    <select aria-labelledby={labelId} autoFocus={focus} value={current ?? ''} onChange={(e) => {
+      const node = e.target.value ? reminderNode(Number(e.target.value)) : undefined
+      fill(slot.key, node && { entity: node.id, draft: node.text })
+    }}>
+      <option value="">{t(slot.optional ? 'reminders.none' : 'slots.choose')}</option>
+      {choices.map((m) => <option key={m} value={m}>{reminderNode(m).text.labels![lang]}</option>)}
+    </select>
   )
 }
 
@@ -225,7 +263,7 @@ function Field(props: FieldProps) {
   const labelId = useId()
   const { slot, value } = props
   const repeatable = useStore((s) => !!slot.many && !!value && isLastOfFamily(s.items, slot.key) && !!repeatSlot(s.items, slot.key))
-  const Input = slot.type === 'new' ? TextField : slot.type === 'amount' ? AmountField : slot.type === 'time' ? TimeField : slot.type === 'entity' || slot.type === 'property' ? EntityField : DateField
+  const Input = slot.type === 'new' ? TextField : slot.type === 'amount' ? AmountField : slot.type === 'reminder' ? ReminderField : slot.type === 'time' ? TimeField : slot.type === 'entity' || slot.type === 'property' ? EntityField : DateField
   return (
     <div className="field">
       <span className="field-label" id={labelId}>{pickText(slot.name, lang)}{slot.optional && <small>{t('slot.optional')}</small>}</span>

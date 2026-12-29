@@ -152,6 +152,18 @@ const fr = {
   'people.newIdea': 'Idée', 'people.newActivity': 'Activité', 'people.due': 'échéance {0}',
   'people.ideas': 'Idées', 'people.activities': 'Activités', 'people.appointments': 'Rendez-vous', 'people.tasks': 'Tâches', 'people.money': 'Dettes et emprunts',
   'people.wishes': 'À voir, lire ou faire', 'people.notes': 'Notes de journal', 'people.expenses': 'Dépenses', 'people.others': 'Autres liens',
+  // Reminders and deduced descriptions
+  'form.auto': 'Auto-description', 'form.autoHint': 'Complète la description avec les liens de l’objet, toujours à jour',
+  'reminders.title': 'Rappels', 'reminders.none': 'Aucun', 'reminders.has': 'Avec rappel', 'reminders.dismiss': 'Fermer le rappel : {0}',
+  'reminders.add': 'Rappel', 'reminders.export': 'Vers l’agenda', 'action.exportCalendar': 'Exporter les rendez-vous à venir (.ics)',
+  'reminders.allow': 'Autoriser les notifications', 'reminders.test': 'Tester une notification',
+  'reminders.testTitle': 'Les rappels fonctionnent', 'reminders.testBody': 'Tes rendez-vous s’annonceront ainsi.', 'reminders.failed': 'Échec : {0}',
+  'reminders.default': 'Les rappels s’affichent seulement dans l’application. Autorise les notifications pour les voir aussi depuis une autre application.',
+  'reminders.granted': 'Notifications autorisées sur cet appareil.',
+  'reminders.denied': 'Notifications bloquées : autorise-les pour ce site dans les réglages du navigateur. Les rappels s’affichent quand même dans l’application.',
+  'reminders.unsupported': 'Les notifications demandent HTTPS et un navigateur compatible. Les rappels s’affichent quand même dans l’application.',
+  'reminders.hint': 'Application fermée, un rappel attend sa réouverture (24 h au plus). Pour être prévenu à coup sûr, exporte tes rendez-vous vers l’agenda du téléphone : leurs rappels deviennent des alarmes.',
+  'reminders.noDate': 'Ce rendez-vous n’a pas de date.', 'reminders.nothing': 'Aucun rendez-vous à venir.',
 }
 export type Key = keyof typeof fr
 
@@ -287,6 +299,17 @@ const en: Record<Key, string> = {
   'people.newIdea': 'Idea', 'people.newActivity': 'Activity', 'people.due': 'due {0}',
   'people.ideas': 'Ideas', 'people.activities': 'Activities', 'people.appointments': 'Appointments', 'people.tasks': 'Tasks', 'people.money': 'Debts and borrowings',
   'people.wishes': 'To see, read or do', 'people.notes': 'Journal entries', 'people.expenses': 'Expenses', 'people.others': 'Other links',
+  'form.auto': 'Auto-description', 'form.autoHint': 'Completes the description with the links of the object, always up to date',
+  'reminders.title': 'Reminders', 'reminders.none': 'None', 'reminders.has': 'With a reminder', 'reminders.dismiss': 'Close the reminder: {0}',
+  'reminders.add': 'Reminder', 'reminders.export': 'To calendar app', 'action.exportCalendar': 'Export upcoming appointments (.ics)',
+  'reminders.allow': 'Allow notifications', 'reminders.test': 'Test a notification',
+  'reminders.testTitle': 'Reminders work', 'reminders.testBody': 'Your appointments will be announced like this.', 'reminders.failed': 'Failed: {0}',
+  'reminders.default': 'Reminders only show inside the application. Allow notifications to see them from other applications too.',
+  'reminders.granted': 'Notifications are allowed on this device.',
+  'reminders.denied': 'Notifications are blocked: allow them for this site in the browser settings. Reminders still show inside the application.',
+  'reminders.unsupported': 'Notifications need HTTPS and a compatible browser. Reminders still show inside the application.',
+  'reminders.hint': 'When the application is closed, a reminder waits until you open it again (24 h at most). To be sure to be told, export your appointments to the phone’s calendar: their reminders become alarms.',
+  'reminders.noDate': 'This appointment has no date.', 'reminders.nothing': 'No upcoming appointment.',
 }
 
 const dictionaries = { fr, en }

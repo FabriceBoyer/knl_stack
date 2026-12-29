@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronLeft, ChevronRight, Repeat } from 'lucide-react'
+import { Bell, CalendarPlus, ChevronLeft, ChevronRight, Repeat } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   addDays, addMonths, APPOINTMENT, APPOINTMENT_LINKS, dayOf, daysFrom, isLong, isOldDate, layoutDay, monthDays, occurrences, onDay, readAppointments, sameDay, weekStart,
@@ -6,7 +6,7 @@ import {
 } from '../core/calendar'
 import { BUILT_IN } from '../core/templates'
 import { applyTemplate, repository, select, stackSplitDates, updateSettings, useStore } from '../state/store'
-import { useFormat, useLabels, usePersonal, useT, useTexts } from './hooks'
+import { useFormat, useLabel, useLabels, usePersonal, useT } from './hooks'
 import { Segments } from './SearchPanel'
 
 const HOUR = 48
@@ -99,7 +99,7 @@ interface ViewProps {
 /** A coloured line with the time and the name; used where there is little room. */
 function EventChip({ o, day, f }: { o: Occurrence; day: Date; f: Format }) {
   const t = useT()
-  const { label } = useTexts(o.node)
+  const label = useLabel(o.node)
   return (
     <button className="event-chip" data-long={isLong(o) || undefined} title={`${timeRange(o, f, t)} ${label}`} onClick={() => select(o.node)}>
       {!isLong(o) && <time>{o.start < day ? '…' : f.time(o.start)}</time>}<span>{label}</span>
@@ -178,7 +178,7 @@ function Hours({ days, list, now, f, onOpen }: ViewProps & { onOpen: (d: Date) =
 function EventBlock({ b, f }: { b: Block; f: Format }) {
   const t = useT()
   const { occurrence: o } = b
-  const { label } = useTexts(o.node)
+  const label = useLabel(o.node)
   const places = useLabels(o.places)
   return (
     <button className="event-block" title={`${timeRange(o, f, t)} ${label}`} data-open-end={o.open || undefined} onClick={() => select(o.node)}
@@ -208,7 +208,7 @@ function Agenda({ days, list, now, f, loading }: ViewProps & { loading: boolean 
 }
 export function AgendaRow({ o, f }: { o: Occurrence; f: Format }) {
   const t = useT()
-  const { label } = useTexts(o.node)
+  const label = useLabel(o.node)
   const more = useLabels([...o.places, ...o.people])
   return (
     <li className="row agenda-row">
@@ -218,6 +218,7 @@ export function AgendaRow({ o, f }: { o: Occurrence; f: Format }) {
           <span className="row-label">{label}</span>
           {more.length > 0 && <span className="row-description">{more.join(' · ')}</span>}
         </span>
+        {o.reminders.length > 0 && <Bell aria-label={t('reminders.has')} />}
         {o.period && <Repeat aria-label={t(`calendar.every.${o.period}`)} />}
       </button>
     </li>

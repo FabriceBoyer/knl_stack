@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { describedBy, describeLinks, joinDescription } from '../core/describe'
 import { labelOf, pickText, type EntityId } from '../core/model'
 import { translator } from '../i18n'
 import { resolveLang } from '../state/settings'
@@ -12,14 +13,27 @@ export function useT() {
   return useMemo(() => translator(lang), [lang])
 }
 
-/** Label and description of an entity, loaded on demand. */
-export function useTexts(id: EntityId) {
+export function useLabel(id: EntityId) {
+  return useLabels([id])[0]
+}
+const NONE: EntityId[] = []
+/**
+ * Label and description of an entity, loaded on demand. The description goes on with what the links
+ * say, apart from the properties in `skip`, shown elsewhere; `own` is only what the user wrote.
+ */
+export function useTexts(id: EntityId, skip = NONE) {
   const lang = useLang()
   const summary = useStore((s) => s.summaries[id])
   useEffect(() => {
     if (!summary) needSummary(id)
-  }, [id, summary])
-  return { label: labelOf(summary, id, lang), description: pickText(summary?.descriptions, lang) ?? '' }
+    else if (summary.auto !== false) describedBy(summary.links ?? [], skip).forEach(needSummary)
+    // Only the content of `skip` matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, summary, skip.join()])
+  // A text, so that the many changes of names elsewhere do not draw this one again.
+  const auto = useStore((s) => (summary?.links && summary.auto !== false ? describeLinks(summary.links, s.summaries, lang, skip) : ''))
+  const own = pickText(summary?.descriptions, lang) ?? ''
+  return { label: labelOf(summary, id, lang), description: joinDescription(own, auto), own }
 }
 export function useLabels(ids: EntityId[]): string[] {
   const lang = useLang()

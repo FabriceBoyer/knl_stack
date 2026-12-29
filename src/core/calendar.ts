@@ -1,5 +1,5 @@
 import { newItemId, type EntityId, type Lang, type Statement } from './model'
-import { dateNode, timeNode, toDateInput, type SpecialNode } from './special'
+import { dateNode, durationMinutes, timeNode, toDateInput, type SpecialNode } from './special'
 import type { StackItem } from './stack'
 import { BUILT_IN, VOCABULARY } from './templates'
 
@@ -11,12 +11,13 @@ export const START = ['P580', 'P585']
 const END = 'P582'
 export const START_TIME = 'Rstarttime'
 const END_TIME = 'Rendtime'
+const REMINDER = 'Rreminder'
 const TYPE = 'P31'
 const REPEAT = 'P2257'
 const PLACE = 'P276'
 const WITH = 'P710'
 const ABOUT = 'P921'
-export const APPOINTMENT_LINKS = [...START, END, START_TIME, END_TIME, REPEAT, PLACE, WITH]
+export const APPOINTMENT_LINKS = [...START, END, START_TIME, END_TIME, REPEAT, PLACE, WITH, REMINDER]
 export const DATE_LINKS = [...START, END]
 
 /** A link of a dated node; `value` is the typed value of its object, when it has one. */
@@ -45,6 +46,8 @@ export interface Occurrence {
   period?: Period
   places: EntityId[]
   people: EntityId[]
+  /** Minutes before the start, longest first. */
+  reminders: number[]
 }
 export interface Appointment extends Occurrence {
   /** Moment from which there are no more occurrences. */
@@ -110,7 +113,9 @@ export function readAppointments(links: DatedLink[]): Appointment[] {
     const ends = moments(own, [END])
     const endTime = times(own, END_TIME)[0] as number | undefined
     const period = targets(own, REPEAT).map((id) => PERIODS[id]).find(Boolean)
-    const more = { node, period, places: targets(own, PLACE), people: targets(own, WITH) }
+    const more = { node, period, places: targets(own, PLACE), people: targets(own, WITH),
+      reminders: [...new Set(own.flatMap((l) => (l.property === REMINDER ? (durationMinutes(l.value) ?? []) : [])))].sort((a, b) => b - a),
+    }
     const startTimes: (number | undefined)[] = times(own, START_TIME)
     const starts = moments(own, START).flatMap((m) =>
       m.time !== undefined || !startTimes.length ? [m] : startTimes.map((time) => ({ ...m, time })))
@@ -199,6 +204,19 @@ export function occurrences(list: Appointment[], from: Date, to: Date): Occurren
     }
   }
   return found.sort((a, b) => a.start.getTime() - b.start.getTime() || b.end.getTime() - a.end.getTime() || a.node.localeCompare(b.node))
+}
+
+/** A whole day has no hour to count from: its reminders count from nine in the morning. */
+export const reminderBase = (o: Occurrence) => (o.allDay ? at(o.start, 9 * 60) : o.start)
+/** Reminders to give after `from` and until `to`; an occurrence is only announced once in between. */
+export function dueReminders(list: Appointment[], from: Date, to: Date): Occurrence[] {
+  const reminded = list.filter((a) => a.reminders.length)
+  const longest = Math.max(0, ...reminded.flatMap((a) => a.reminders))
+  return occurrences(reminded, addDays(from, -1), addDays(new Date(to.getTime() + longest * MINUTE), 1)).filter((o) =>
+    o.reminders.some((minutes) => {
+      const time = reminderBase(o).getTime() - minutes * MINUTE
+      return time > from.getTime() && time <= to.getTime()
+    }))
 }
 
 export const onDay = (list: Occurrence[], day: Date) => list.filter((o) => o.start < addDays(day, 1) && o.end > day)

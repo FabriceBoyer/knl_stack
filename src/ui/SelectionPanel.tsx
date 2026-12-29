@@ -1,11 +1,16 @@
-import { ChevronLeft, ChevronRight, ExternalLink, Globe, ListPlus, PencilLine, Search, UserRound } from 'lucide-react'
+import { BellPlus, CalendarArrowDown, ChevronLeft, ChevronRight, ExternalLink, Globe, ListPlus, PencilLine, Search, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, tripleKey, wikidataPage, type EntityId, type LinkRow } from '../core/model'
+import { APPOINTMENT } from '../core/calendar'
+import { BUILT_IN } from '../core/templates'
+import { exportCalendar } from '../state/reminders'
 import { action, isEnabled } from '../state/actions'
-import { currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
+import { applyTemplate, currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
 import { ClaimValue, EntityList, FavoriteButton, Mark } from './Entity'
 import { imageUrl, readableFacts } from './facts'
 import { arrowNavigation, useLang, useLoad, useT, useTexts } from './hooks'
+
+const reminder = BUILT_IN.find((x) => x.id === 'reminder')!
 
 export function SelectionPanel() {
   const t = useT()
@@ -74,6 +79,12 @@ function Selection({ id }: { id: EntityId }) {
             {aliases.length > 0 && <p className="muted">{t('entity.aliases', aliases.slice(0, 6).join(', '))}</p>}
           </div>
         </header>
+        {personal.some((s) => s.s === id && s.p === 'P31' && s.o === APPOINTMENT) && (
+          <div className="event-tools">
+            <button className="button" data-tone="template" onClick={() => void applyTemplate(reminder, new Date(), { event: id })}><BellPlus />{t('reminders.add')}</button>
+            <button className="button" data-tone="tool" onClick={() => void exportCalendar(id)}><CalendarArrowDown />{t('reminders.export')}</button>
+          </div>
+        )}
         {entity.loading && <p className="muted" role="status">{t('entity.loading')}</p>}
         {entity.error && <p className="notice" data-tone="error">{t('entity.failed', entity.error)}</p>}
         {facts.length > 0 && (

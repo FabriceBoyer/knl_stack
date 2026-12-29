@@ -76,7 +76,7 @@ function DayStamp({ day, number, weekday, label }: { day: string; number: number
 }
 
 function Entry({ entry, day, locale }: { entry: DayItem; day: string; locale: string }) {
-  const { label, description } = useTexts(entry.node)
+  const { label, own: description } = useTexts(entry.node)
   const about: EntityId[] = [...entry.places, ...entry.subjects]
   const time = entry.time?.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const title = !description || !isDefaultTitle(label, day)
@@ -94,9 +94,11 @@ function Entry({ entry, day, locale }: { entry: DayItem; day: string; locale: st
   )
 }
 
+/** Already said by the row itself, or by its place. */
+const SHOWN = ['P31', 'P585', 'P580']
 /** Anything else linked to the day: first how, or what it is, then its name. */
 function OtherRow({ item }: { item: DayItem }) {
-  const { label, description } = useTexts(item.node)
+  const { label, description } = useTexts(item.node, [...SHOWN, ...item.roles])
   const roles = useLabels(item.roles).join(', ')
   const types = useLabels(item.types).join(', ')
   const more = [roles && types, description].filter(Boolean).join(' · ')

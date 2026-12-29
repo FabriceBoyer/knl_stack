@@ -84,3 +84,20 @@ export function placeNode(latitude: number, longitude: number): SpecialNode {
     { fr: 'Position GPS', en: 'GPS position' }, { type: 'point', text: `POINT(${lon} ${lat})` },
   )
 }
+
+/** How long before an event to be reminded, in minutes. */
+export const REMINDERS = [0, 5, 15, 30, 60, 120, 1440, 10080]
+export function reminderNode(minutes: number): SpecialNode {
+  const [count, fr, en] = minutes && minutes % 10080 === 0 ? [minutes / 10080, 'semaine', 'week']
+    : minutes && minutes % 1440 === 0 ? [minutes / 1440, 'jour', 'day']
+      : minutes && minutes % 60 === 0 ? [minutes / 60, 'heure', 'hour'] : [minutes, 'minute', 'minute']
+  const s = count > 1 ? 's' : ''
+  const labels = minutes ? { fr: `${count} ${fr}${s} avant`, en: `${count} ${en}${s} before` } : { fr: 'au début', en: 'at the start' }
+  const text = !minutes ? 'PT0S' : minutes % 1440 === 0 ? `P${minutes / 1440}D` : minutes % 60 === 0 ? `PT${minutes / 60}H` : `PT${minutes}M`
+  return special(`Nr${minutes}`, labels, { fr: 'Délai de rappel', en: 'Reminder delay' }, { type: 'duration', text })
+}
+/** Minutes of "P1D", "PT1H30M"… */
+export function durationMinutes(value: string | undefined): number | undefined {
+  const m = value?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:[\d.]+S)?)?$/)
+  return m ? Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : undefined
+}

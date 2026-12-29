@@ -106,6 +106,18 @@ La vue **Personnes** rassemble tout ce qui est connu de quelqu'un : ses liens (e
 
 Les boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
 
+### Les rappels
+
+Un rendez-vous peut avoir un ou plusieurs rappels : propriété personnelle « rappel » vers un délai (`Nr15`, de valeur `PT15M`). Ils se choisissent dans les modèles de rendez-vous, ou plus tard avec le bouton « Rappel » de la sélection. Pour un rendez-vous sans heure, le délai se compte depuis 9 h.
+
+- **Application ouverte**, même en arrière-plan : le rappel s'affiche en haut, et en notification si tu l'as autorisée dans les Réglages (HTTPS nécessaire). Le téléphone peut toutefois endormir une page en arrière-plan.
+- **Application fermée** : rien ne peut sonner, faute de serveur d'envoi. Les rappels des dernières 24 h apparaissent à la réouverture.
+- **À coup sûr** : « Vers l'agenda » (un rendez-vous) ou « Exporter les rendez-vous à venir » (Réglages) produit un fichier `.ics` à ouvrir avec l'agenda du téléphone, où les rappels deviennent des alarmes. C'est une copie : exporte de nouveau après une modification.
+
+### L'auto-description
+
+La description d'un objet personnel commence par ton texte et continue avec ses liens sortants : « Ami de fac · être humain · employé(e) par : CNRS ». Elle est calculée à l'affichage, donc toujours à jour, et n'est pas écrite dans le graphe. La case « Auto-description », cochée par défaut, se trouve sous la description ; décochée, elle ajoute `knl:autoDescription false` au nœud. Dans les listes qui montrent déjà un lien (journal, page d'une personne), il n'est pas répété.
+
 ### Les panneaux
 
 | Panneau | Contenu |
