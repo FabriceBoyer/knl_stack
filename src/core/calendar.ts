@@ -7,9 +7,9 @@ export const APPOINTMENT = 'Q2380882'
 export const JOURNAL_ENTRY = 'Njournal'
 
 /** Links read for the calendar and the journal: the same properties as in the templates. */
-const START = ['P580', 'P585']
+export const START = ['P580', 'P585']
 const END = 'P582'
-const START_TIME = 'Rstarttime'
+export const START_TIME = 'Rstarttime'
 const END_TIME = 'Rendtime'
 const TYPE = 'P31'
 const REPEAT = 'P2257'
@@ -76,7 +76,7 @@ interface Moment {
   /** Minutes since midnight; absent for a whole day. */
   time?: number
 }
-const at = (day: Date, minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
+export const at = (day: Date, minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes)
 /** A date, or a date and time as appointments used to have. */
 function parseMoment(value: string | undefined): Moment | undefined {
   const m = value?.match(/^\d{4}-\d\d-\d\d(T.+)?$/)
@@ -90,18 +90,18 @@ function parseTime(value: string | undefined): number | undefined {
   return m ? Number(m[1]) * 60 + Number(m[2]) : undefined
 }
 
-const byNode = (links: DatedLink[]) => {
+export const byNode = (links: DatedLink[]) => {
   const nodes = new Map<EntityId, DatedLink[]>()
   for (const l of links) nodes.set(l.node, [...(nodes.get(l.node) ?? []), l])
   return nodes
 }
-const targets = (links: DatedLink[], property: EntityId) => [...new Set(links.flatMap((l) => (l.property === property ? [l.target] : [])))]
-const moments = (links: DatedLink[], properties: EntityId[]) =>
+export const targets = (links: DatedLink[], property: EntityId) => [...new Set(links.flatMap((l) => (l.property === property ? [l.target] : [])))]
+export const moments = (links: DatedLink[], properties: EntityId[]) =>
   [...new Map(links.flatMap((l) => {
     const m = properties.includes(l.property) ? parseMoment(l.value) : undefined
     return m ? [[`${m.day.getTime()} ${m.time}`, m] as const] : []
   })).values()]
-const times = (links: DatedLink[], property: EntityId) =>
+export const times = (links: DatedLink[], property: EntityId) =>
   [...new Set(links.flatMap((l) => (l.property === property ? (parseTime(l.value) ?? []) : [])))].sort((a, b) => a - b)
 
 /** One appointment for each start; a node without a readable day cannot be shown. */

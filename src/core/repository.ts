@@ -1,6 +1,8 @@
 import { fold, tripleKey, type EntityId, type Statement, type Summary, type Triple } from './model'
 import { APP_GRAPH, PREFIXES, idOf, iri, literal, propIris, statementIri, type Quad } from './rdf'
 import type { DatedLink } from './calendar'
+import { FROM_PERSON, OWN_DATES, OWN_TYPES, readPeople, TO_PERSON } from './people'
+import { ME } from './special'
 import type { Row, SparqlClient, Term } from './sparql'
 
 export type Dated = Map<EntityId, string>
@@ -120,6 +122,38 @@ export class Repository {
     return rows.flatMap((r) => {
       const [node, property, target] = [r.n, r.p, r.o].map((x) => idOf(x!.value))
       return node && property && target ? [{ node, property, target, value: r.v?.value, created: r.created?.value, reverse: !!r.reverse }] : []
+    })
+  }
+
+  /** Me, then everyone the graph mentions as a person. */
+  async people(): Promise<EntityId[]> {
+    const rows = await this.select(`SELECT DISTINCT ?e ?t WHERE {
+      { ?st knl:property ${iri('P31')} ; knl:object ${iri('Q5')} ; knl:subject ?e }
+      UNION { VALUES ?p { ${TO_PERSON.map(iri).join(' ')} } ?st knl:property ?p ; knl:object ?e }
+      UNION { VALUES ?p { ${FROM_PERSON.map(iri).join(' ')} } ?st knl:property ?p ; knl:subject ?e }
+      OPTIONAL { ?x knl:subject ?e ; knl:property ${iri('P31')} ; knl:object ?t }
+    }`)
+    return readPeople(rows.flatMap((r) => {
+      const id = idOf(r.e!.value)
+      return id ? [{ id, type: r.t && idOf(r.t.value) }] : []
+    }))
+  }
+
+  /** The person's links, and all the links of every node that points to them, or is theirs by default. */
+  async around(person: EntityId): Promise<DatedLink[]> {
+    const x = iri(person)
+    const mine = person !== ME ? '' : `
+      UNION { VALUES ?type { ${OWN_TYPES.map(iri).join(' ')} } ?a knl:property ${iri('P31')} ; knl:object ?type ; knl:subject ?n }
+      UNION { VALUES ?dated { ${OWN_DATES.map(iri).join(' ')} } ?a knl:property ?dated ; knl:subject ?n }`
+    const rows = await this.select(`SELECT DISTINCT ?n ?p ?o ?v ?created WHERE {
+      { SELECT DISTINCT ?n WHERE { { ?a knl:object ${x} ; knl:subject ?n } UNION { VALUES ?n { ${x} } } ${mine} } }
+      ?st knl:subject ?n ; knl:property ?p ; knl:object ?o .
+      OPTIONAL { ?o rdf:value ?v }
+      OPTIONAL { ?n schema:dateCreated ?created }
+    }`)
+    return rows.flatMap((r) => {
+      const [node, property, target] = [r.n, r.p, r.o].map((t) => idOf(t!.value))
+      return node && property && target ? [{ node, property, target, value: r.v?.value, created: r.created?.value }] : []
     })
   }
 

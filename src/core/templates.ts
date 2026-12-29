@@ -88,7 +88,7 @@ export const BUILT_IN: Template[] = [
       ['P585', today], ['Rduedate', slot('due', 'date', 'À rendre le', 'Give back on', optional)],
     ]),
   template('idea', 'Idée', 'Idea', slot('node', 'new', 'Idée', 'Idea', { long: true }), [
-    ['P31', 'Q131841'], ['P585', today], ['P921', subject],
+    ['P31', 'Q131841'], ['P585', today], ['P50', slot('author', 'entity', 'De qui, si ce n’est pas moi', 'Whose, if not mine', optional)], ['P921', subject],
   ]),
   template('activity', 'Activité faite', 'Activity done', slot('node', 'new', 'Activité', 'Activity', { long: true }), [
     ['P31', slot('type', 'entity', 'Type', 'Type', { options: ['Q349', 'Q11424', 'Q7889', 'Q11410', 'Q199657', 'Q6537379', 'Q182832', 'Q1914636'] })],

@@ -1,10 +1,11 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  type LucideIcon,
+  UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
 import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
+import { ME } from '../core/special'
 import type { OpName } from '../core/stack'
 import type { Key } from '../i18n'
 import { resolveTheme } from './settings'
@@ -42,8 +43,10 @@ export const ACTIONS: Action[] = [
   { id: 'showSearch', label: 'action.showSearch', category: 'view', icon: Search, run: () => focusSearch(), keys: '/' },
   { id: 'showSelection', label: 'action.showSelection', category: 'view', icon: Braces, run: () => show('selection') },
   { id: 'showStack', label: 'action.showStack', category: 'view', icon: Layers, run: () => show('stack') },
-  { id: 'showCalendar', label: 'action.showCalendar', category: 'view', icon: CalendarDays, run: () => show('calendar') },
-  { id: 'showJournal', label: 'action.showJournal', category: 'view', icon: NotebookText, run: () => show('journal') },
+  { id: 'showCalendar', label: 'action.showCalendar', category: 'view', icon: CalendarDays, run: () => show('views', { view: 'calendar' }) },
+  { id: 'showJournal', label: 'action.showJournal', category: 'view', icon: NotebookText, run: () => show('views', { view: 'journal' }) },
+  { id: 'showPeople', label: 'action.showPeople', category: 'view', icon: UsersRound, run: () => show('views', { view: 'people', person: null }) },
+  { id: 'showMe', label: 'action.showMe', category: 'view', icon: UserRound, run: () => show('views', { view: 'people', person: ME }) },
   { id: 'showFavorites', label: 'action.showFavorites', category: 'view', icon: Star, run: () => show('history', { tab: 'favorites' }) },
   { id: 'showNavHistory', label: 'action.showNavHistory', category: 'view', icon: Clock, run: () => show('history', { tab: 'nav' }) },
   { id: 'showStackHistory', label: 'action.showStackHistory', category: 'view', icon: History, run: () => show('history', { tab: 'stack' }) },

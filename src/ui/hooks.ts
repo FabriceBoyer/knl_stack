@@ -77,6 +77,7 @@ export function useFormat() {
       month: make({ month: 'long', year: 'numeric' }),
       day: make({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
       weekday: make({ weekday: 'short' }),
+      date: make({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }),
       short: make({ weekday: 'short', day: 'numeric', month: 'long' }),
     }
   }, [lang])

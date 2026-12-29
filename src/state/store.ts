@@ -10,13 +10,13 @@ import { APPOINTMENT, DATE_LINKS, splitDates } from '../core/calendar'
 import { Repository, type Dated } from '../core/repository'
 import { httpClient, normalizeServerUrl } from '../core/sparql'
 import type { NodeText, OpName, StackItem } from '../core/stack'
-import { dateNode, dateTimeNode, me, placeNode, toDateInput, toDateTimeInput, type SpecialNode } from '../core/special'
+import { dateNode, dateTimeNode, me, ME, placeNode, toDateInput, toDateTimeInput, type SpecialNode } from '../core/special'
 import { fillSlot, instantiate, renew, repeatSlot, slotOf, VOCABULARY, type Template } from '../core/templates'
 import { CachedWikidata } from '../core/wikidata'
 import { translator } from '../i18n'
-import { applyAppearance, loadSettings, resolveLang, storeSettings, type Settings } from './settings'
+import { applyAppearance, loadSettings, resolveLang, storeSettings, VIEWS, type Settings, type View } from './settings'
 
-export const PANELS = ['search', 'selection', 'stack', 'calendar', 'journal', 'history', 'docs', 'settings'] as const
+export const PANELS = ['search', 'selection', 'stack', 'history', 'views', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack' | 'applied'
 export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate'
@@ -53,6 +53,8 @@ interface State {
   /** Increases on each explicit request to show a panel, as opposed to a swipe. */
   panelRequest: number
   historyTab: HistoryTab
+  /** Person on the people view; null for the list. */
+  person: EntityId | null
   sheet: SheetId | null
   /** Slot to focus when the completion sheet opens. */
   slotFocus: string | null
@@ -88,6 +90,7 @@ export const useStore = create<State>()(() => ({
   panel: 'search',
   panelRequest: 0,
   historyTab: 'favorites',
+  person: ME,
   sheet: null,
   slotFocus: null,
   toast: null,
@@ -283,7 +286,7 @@ export function updateSettings(patch: Partial<Settings>) {
     requested.clear()
     set({
       status: 'connecting', items: [], past: [], future: [], removed: [], check: null, summaries: {},
-      favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, revision: get().revision + 1,
+      favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, person: ME, revision: get().revision + 1,
     })
     void sync()
   }
@@ -297,10 +300,13 @@ export async function reconnect() {
 /* ---------- Navigation ---------- */
 const hashFor = (panel: PanelId) => {
   const id = currentSelection()
+  const { person, settings: { view } } = get()
+  if (panel === 'views') return `#/views/${view}${view !== 'people' || person === ME ? '' : `/${person ?? 'all'}`}`
   return panel === 'selection' && id ? `#/selection/${id}` : `#/${panel}`
 }
-export function show(panel: PanelId, options: { tab?: HistoryTab; replace?: boolean } = {}) {
-  set((s) => ({ panel, panelRequest: s.panelRequest + 1, historyTab: options.tab ?? s.historyTab, sheet: null }))
+export function show(panel: PanelId, options: { tab?: HistoryTab; view?: View; person?: EntityId | null; replace?: boolean } = {}) {
+  if (options.view && options.view !== get().settings.view) updateSettings({ view: options.view })
+  set((s) => ({ panel, panelRequest: s.panelRequest + 1, historyTab: options.tab ?? s.historyTab, person: options.person === undefined ? s.person : options.person, sheet: null }))
   const hash = hashFor(panel)
   if (hash === location.hash) return
   if (options.replace) history.replaceState(null, '', hash)
@@ -344,7 +350,14 @@ export function stepSelection(offset: 1 | -1) {
 }
 /** Applies the address bar: first load, browser and Android back button. */
 export function followHash() {
-  const [, panel, id] = location.hash.split('/')
+  const [, panel, id, who] = location.hash.split('/')
+  // The calendar and the journal used to be panels: their old addresses still work.
+  const view = VIEWS.find((v) => v === (panel === 'views' ? id : panel))
+  if (view) {
+    if (view !== get().settings.view) updateSettings({ view })
+    set((s) => ({ panel: 'views', panelRequest: s.panelRequest + 1, sheet: null, person: view !== 'people' ? s.person : who === 'all' ? null : who && isEntityId(who) ? who : ME }))
+    return
+  }
   if (id && isEntityId(id) && id !== currentSelection()) {
     const { trail, position } = get()
     const near = [position - 1, position + 1].find((i) => trail[i] === id)
@@ -471,8 +484,13 @@ export async function herePlace(): Promise<SpecialNode | undefined> {
 export const pushHere = async () => pushSpecial(await herePlace())
 
 /** `at` is the moment given to the date fields that fill themselves. */
-export async function applyTemplate(template: Template, at = new Date()) {
-  const added = await settle(instantiate(template, lang(), at))
+/** `values` fills slots in advance with existing nodes, by slot key. */
+export async function applyTemplate(template: Template, at = new Date(), values: Record<string, EntityId> = {}) {
+  let added = await settle(instantiate(template, lang(), at))
+  for (const [name, entity] of Object.entries(values)) {
+    const key = added.map((i) => slotOf(i)?.key).find((k) => k?.endsWith(`/${name}`))
+    if (key) added = fillSlot(added, key, { entity })
+  }
   rememberDrafts(added)
   replaceItems([...get().items, ...added])
   show('stack')

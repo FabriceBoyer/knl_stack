@@ -85,7 +85,9 @@ Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utilise
 
 « Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache . « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
 
-### Le calendrier et le journal
+### Les vues : calendrier, journal, personnes
+
+Le panneau **Vues** réunit les vues spécifiques ; celle affichée se choisit en haut, et chaque appareil retient la sienne.
 
 Le **calendrier** montre les nœuds dont la nature (P31) est « rendez-vous » (Q2380882), à leur date (P585) ou à leur début (P580). L'heure est un nœud séparé (« heure de début », « heure de fin », propriétés personnelles) : le nœud du jour rassemble ainsi tout ce qui s'y passe. L'heure est celle de l'horloge locale, sans fuseau. Sans heure, le rendez-vous dure la journée. Touche une heure libre pour préparer un rendez-vous à cette heure, un jour pour l'ouvrir, un rendez-vous pour voir ses liens.
 
@@ -96,7 +98,13 @@ Le **calendrier** montre les nœuds dont la nature (P31) est « rendez-vous » (
 
 Le **journal** montre, jour par jour, tout ce qui est lié à une date, quelle que soit la propriété : rendez-vous, notes avec leur texte, dépenses, activités, idées, échéances… Une répétition ne s'affiche que les jours qui contiennent autre chose, et aujourd'hui. Les jours à venir sont repliés en haut. Le grand numéro mène au nœud du jour.
 
-Les deux boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
+La vue **Personnes** rassemble tout ce qui est connu de quelqu'un : ses liens (employeur, téléphone, lieu de rencontre…), puis ses idées, activités, rendez-vous, tâches, dettes, envies, notes, dépenses et autres liens. Elle s'ouvre sur « Moi » ; le bouton « Changer » donne la liste des autres.
+
+- Une personne est un nœud de nature « être humain » (Q5), ou un nœud sans nature cité comme tel : participant, auteur, débiteur, prêteur, parent, conjoint…, ou qui a un employeur, un métier, une date de naissance…
+- Ta page montre aussi ce qui n'est attribué à personne : une idée ou une activité datée est la tienne, sauf si elle a un auteur (P50 ou P170). Un nœud daté dont la nature n'est pas reconnue est rangé dans les activités.
+- Depuis la page d'une personne, « Idée » la met comme auteur et « Activité » comme participante.
+
+Les boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
 
 ### Les panneaux
 
@@ -105,9 +113,8 @@ Les deux boutons de création préparent une pile, comme les modèles : l'élém
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite. Le titre « Wikidata » ouvre la page de l'entité |
 | Pile | Les modifications en préparation, et toutes les opérations , en trois groupes : Ajouter, Opérations, Organiser |
-| Calendrier | Tes rendez-vous, par mois, semaine, jour ou en planning |
-| Journal | Tout ce qui est lié à chaque jour, le plus récent en haut |
 | Historique | Favoris, navigation, objets empilés et 30 dernières piles appliquées, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
+| Vues | Au choix : calendrier de tes rendez-vous, journal de chaque jour, ou tout ce qui est connu d'une personne |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, mode clair ou sombre, couleurs (six thèmes, propres à chaque appareil), cache, export, version et rafraîchissement de l'interface |
 

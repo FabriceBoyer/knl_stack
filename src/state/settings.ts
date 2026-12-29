@@ -4,6 +4,10 @@ import { systemLang } from '../i18n'
 export const PALETTES = ['violet', 'ocean', 'forest', 'terracotta', 'rose', 'graphite'] as const
 export type Palette = (typeof PALETTES)[number]
 
+/** Views of the dedicated panel, in the order of its tabs. */
+export const VIEWS = ['calendar', 'journal', 'people'] as const
+export type View = (typeof VIEWS)[number]
+
 export interface Settings {
   server: string
   api: string
@@ -11,6 +15,8 @@ export interface Settings {
   lang: 'auto' | Lang
   theme: 'auto' | 'light' | 'dark'
   palette: Palette
+  /** Last view used on this device. */
+  view: View
   /** Last calendar view used on this device. */
   calendar: 'month' | 'week' | 'day' | 'agenda'
 }
@@ -21,6 +27,7 @@ export const DEFAULTS: Settings = {
   lang: 'auto',
   theme: 'auto',
   palette: 'violet',
+  view: 'calendar',
   calendar: 'month',
 }
 const KEY = 'knl-settings'

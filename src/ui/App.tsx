@@ -2,20 +2,19 @@ import { ChevronLeft, ChevronRight, Command } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { action, runAction } from '../state/actions'
 import { neighbour, PANELS, reconnect, settleOn, show, useStore, type PanelId } from '../state/store'
-import { CalendarPanel } from './CalendarPanel'
 import { DocsPanel } from './DocsPanel'
 import { HistoryPanel } from './HistoryPanel'
 import { useT } from './hooks'
-import { JournalPanel } from './JournalPanel'
 import { SearchPanel } from './SearchPanel'
 import { SelectionPanel } from './SelectionPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { Sheets } from './Sheets'
 import { StackPanel } from './StackPanel'
 import { Toast } from './Toast'
+import { ViewsPanel } from './ViewsPanel'
 
 const CONTENT: Record<PanelId, ComponentType> = {
-  search: SearchPanel, selection: SelectionPanel, stack: StackPanel, calendar: CalendarPanel, journal: JournalPanel, history: HistoryPanel, docs: DocsPanel, settings: SettingsPanel,
+  search: SearchPanel, selection: SelectionPanel, stack: StackPanel, history: HistoryPanel, views: ViewsPanel, docs: DocsPanel, settings: SettingsPanel,
 }
 
 /**
@@ -27,6 +26,7 @@ function Carousel() {
   const track = useRef<HTMLElement>(null)
   const panel = useStore((s) => s.panel)
   const request = useStore((s) => s.panelRequest)
+  const view = useStore((s) => s.settings.view)
   const [visible, setVisible] = useState<PanelId[]>([panel])
 
   const measure = useCallback(() => {
@@ -78,9 +78,9 @@ function Carousel() {
       {PANELS.map((id) => {
         const Content = CONTENT[id]
         return (
-          <section key={id} className="panel" data-panel={id} data-active={id === panel || undefined} aria-label={t(`panel.${id}`)}
+          <section key={id} className="panel" data-panel={id} data-view={id === 'views' ? view : undefined} data-active={id === panel || undefined} aria-label={t(`panel.${id}`)}
             inert={!visible.includes(id) && id !== panel}>
-            <h2>{t(`panel.${id}`)}</h2>
+            <h2 className={id === 'views' ? 'sr-only' : undefined}>{t(`panel.${id}`)}</h2>
             <Content />
           </section>
         )

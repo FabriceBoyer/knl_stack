@@ -273,7 +273,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 .slots-note { margin: 8px 0; }
 
 /* ---------- Calendar ---------- */
-@media (min-width: 1100px) { .panel[data-panel='calendar'] { flex-basis: calc(200% / var(--columns)); } }
+@media (min-width: 1100px) { .panel[data-view='calendar'] { flex-basis: calc(200% / var(--columns)); } }
 .calendar-nav { display: flex; align-items: center; }
 .calendar-nav h3 { flex: 1; margin: 0; text-align: center; }
 .calendar-nav h3::first-letter, .agenda h4::first-letter, .journal h3::first-letter { text-transform: uppercase; }
@@ -328,7 +328,7 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 @media (hover: hover) { .event-chip:hover, .event-block:hover { filter: brightness(0.95); } .journal-text:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); } }
 
 /* On a phone, a day is about fifty pixels wide: names matter more than hours, which the grid gives. */
-.panel[data-panel='calendar'] { container-type: inline-size; }
+.panel[data-panel='views'] { container-type: inline-size; }
 @container (max-width: 600px) {
   .month .event-chip time { display: none; }
   .event-chip { padding: 0 3px; font-size: 0.7rem; }
@@ -363,3 +363,29 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
   .stack-groups > section, .stack-groups > section:not([data-shown]) { display: grid; gap: 4px; min-height: 0; }
   .stack-groups h4 { display: block; }
 }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0 !important; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- Views ---------- */
+.panel[data-panel='views'] { position: relative; }
+.view-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 12px 8px; }
+.view-tabs button { min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 7px; border-radius: 22px; font-weight: 600; color: var(--muted); }
+.view-tabs svg { width: 18px; height: 18px; }
+.view-tabs [aria-pressed='true'] { background: color-mix(in srgb, var(--view) 16%, var(--surface)); color: var(--view); }
+
+/* ---------- People ---------- */
+.person-row .row-text { flex: 1; }
+.person-row svg { width: 18px; height: 18px; color: var(--muted); }
+.panel-top.person-head { display: flex; align-items: center; gap: 8px; }
+.person-name { flex: 1; padding: 0; min-width: 0; min-height: 48px; display: grid; align-content: center; text-align: left; border-radius: 8px; }
+.person-name:disabled { opacity: 1; }
+.person-name strong { font-size: 1.25rem; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.person-change { flex: none; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 7px; border-radius: 12px; font-size: 0.875rem; font-weight: 600; color: var(--view); }
+.person-change svg { width: 18px; height: 18px; }
+.person h3 .muted { font-weight: 500; }
+.person-facts { margin-bottom: 18px; }
+.person-facts .fact { align-items: center; }
+.person-facts dt { color: var(--muted); }
+.person-facts dd { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.person-facts .chip span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.person-facts + section { margin-top: 0; }

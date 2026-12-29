@@ -24,8 +24,9 @@ const French = () => (
     <p>L’historique garde les dernières piles appliquées. « Réempiler » en remet une dans la pile, sans l’appliquer : tu peux la modifier avant.</p>
     <h3>Nœuds spéciaux</h3>
     <p>« Moi », une date, un montant ou ta position s’empilent depuis les actions. Le même jour donne toujours le même nœud : sélectionne-le pour retrouver tout ce qui s’y rattache.</p>
-    <h3>Calendrier et journal</h3>
-    <p>Le calendrier montre tes rendez-vous par mois, semaine, jour ou en planning. Touche une heure libre pour y préparer un rendez-vous, ou un rendez-vous pour l’ouvrir. Le journal rassemble tout ce qui est lié à chaque jour, le plus récent en haut : notes, rendez-vous, dépenses, échéances… Une nouvelle note ou un nouveau rendez-vous apparaît une fois la pile appliquée.</p>
+    <h3>Vues : calendrier, journal, personnes</h3>
+    <p>Le panneau « Vues » montre ton graphe sous un angle choisi en haut. Le calendrier montre tes rendez-vous par mois, semaine, jour ou en planning. Touche une heure libre pour y préparer un rendez-vous, ou un rendez-vous pour l’ouvrir. Le journal rassemble tout ce qui est lié à chaque jour, le plus récent en haut : notes, rendez-vous, dépenses, échéances… Une nouvelle note ou un nouveau rendez-vous apparaît une fois la pile appliquée.</p>
+    <p>La vue « Personnes » rassemble ce qui est connu de quelqu’un : idées, activités, rendez-vous, dettes… Elle s’ouvre sur toi ; « Changer » mène aux autres. Ta page montre aussi tout ce qui n’est attribué à personne.</p>
     <h3>Se déplacer</h3>
     <ul>
       <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
@@ -59,8 +60,9 @@ const English = () => (
     <p>The history keeps the latest applied stacks. “Restack” puts one back in the stack without applying it, so you can change it first.</p>
     <h3>Special nodes</h3>
     <p>“Me”, a date, an amount or your position can be added to the stack from the actions. The same day always gives the same node: select it to find everything attached to it.</p>
-    <h3>Calendar and journal</h3>
-    <p>The calendar shows your appointments by month, week, day or as a schedule. Tap a free time to prepare an appointment there, or an appointment to open it. The journal gathers everything linked to each day, latest first: entries, appointments, expenses, due dates… A new entry or appointment appears once the stack is applied.</p>
+    <h3>Views: calendar, journal, people</h3>
+    <p>The “Views” panel shows your graph from an angle chosen at the top. The calendar shows your appointments by month, week, day or as a schedule. Tap a free time to prepare an appointment there, or an appointment to open it. The journal gathers everything linked to each day, latest first: entries, appointments, expenses, due dates… A new entry or appointment appears once the stack is applied.</p>
+    <p>The “People” view gathers what is known about someone: ideas, activities, appointments, debts… It opens on you; “Change” leads to the others. Your page also shows everything that is not attributed to anyone.</p>
     <h3>Move around</h3>
     <ul>
       <li>Swipe left or right, or use the bottom arrows, to change panel.</li>

@@ -18,7 +18,7 @@ export function JournalPanel() {
   const locale = useLang() === 'fr' ? 'fr-FR' : 'en-GB'
   const [limit, setLimit] = useState(PAGE)
   const [ahead, setAhead] = useState(false)
-  const links = usePersonal('journal', () => repository().daily())
+  const links = usePersonal('views', () => repository().daily())
   const all = useMemo(() => readJournal(links.data ?? []), [links.data])
   // Appointments to come would push the journal itself off the screen: they show on request.
   const today = toDateInput(new Date())

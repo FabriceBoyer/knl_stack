@@ -37,7 +37,7 @@ export function CalendarPanel() {
   const now = useNow()
   const view = useStore((s) => s.settings.calendar)
   const [anchor, setAnchor] = useState(() => dayOf(new Date()))
-  const links = usePersonal('calendar', () => repository().dated(APPOINTMENT, APPOINTMENT_LINKS))
+  const links = usePersonal('views', () => repository().dated(APPOINTMENT, APPOINTMENT_LINKS))
   const appointments = useMemo(() => readAppointments(links.data ?? []), [links.data])
 
   const old = new Set(links.data?.filter(isOldDate).map((l) => l.node)).size

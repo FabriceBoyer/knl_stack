@@ -120,7 +120,6 @@ const fr = {
   'settings.refreshHint': 'Recharge la dernière version en ignorant le cache du navigateur. Tes données, tes réglages et le cache Wikidata sont conservés.',
   'refresh.running': 'Rafraîchissement…', 'refresh.failed': 'Rafraîchissement impossible : {0}',
   // Calendar and journal
-  'panel.calendar': 'Calendrier', 'panel.journal': 'Journal',
   'action.showCalendar': 'Afficher le calendrier', 'action.showJournal': 'Afficher le journal',
   'calendar.view': 'Vue du calendrier', 'calendar.month': 'Mois', 'calendar.week': 'Semaine', 'calendar.day': 'Jour', 'calendar.agenda': 'Planning',
   'calendar.prev': 'Période précédente', 'calendar.next': 'Période suivante', 'calendar.today': 'Aujourd’hui',
@@ -144,6 +143,15 @@ const fr = {
   'stack.group.add': 'Ajouter', 'stack.group.ops': 'Opérations', 'stack.group.arrange': 'Organiser', 'short.fillSlots': 'Compléter',
   'settings.palette': 'Couleurs', 'palette.violet': 'Violet', 'palette.ocean': 'Océan', 'palette.forest': 'Forêt',
   'palette.terracotta': 'Terre cuite', 'palette.rose': 'Rose', 'palette.graphite': 'Graphite',
+  // Views and people
+  'panel.views': 'Vues', 'views.choose': 'Choisir la vue', 'view.calendar': 'Calendrier', 'view.journal': 'Journal', 'view.people': 'Personnes',
+  'action.showPeople': 'Afficher les personnes', 'action.showMe': 'Afficher ma page',
+  'people.search': 'Filtrer les personnes', 'people.failed': 'Personnes indisponibles : {0}', 'people.create': 'Nouvelle personne', 'people.change': 'Changer',
+  'people.none': 'Les personnes que tu ajoutes, ou que tu cites dans un rendez-vous, une activité ou une dette, apparaîtront ici.',
+  'people.empty': 'Rien n’est encore lié à cette personne.', 'people.emptyMe': 'Tes idées, activités, rendez-vous et tâches apparaîtront ici.',
+  'people.newIdea': 'Idée', 'people.newActivity': 'Activité', 'people.due': 'échéance {0}',
+  'people.ideas': 'Idées', 'people.activities': 'Activités', 'people.appointments': 'Rendez-vous', 'people.tasks': 'Tâches', 'people.money': 'Dettes et emprunts',
+  'people.wishes': 'À voir, lire ou faire', 'people.notes': 'Notes de journal', 'people.expenses': 'Dépenses', 'people.others': 'Autres liens',
 }
 export type Key = keyof typeof fr
 
@@ -251,7 +259,6 @@ const en: Record<Key, string> = {
   'action.refreshInterface': 'Refresh interface', 'settings.interface': 'Interface', 'settings.version': 'Version of {0}',
   'settings.refreshHint': 'Loads the latest version, ignoring the browser cache. Your data, settings and Wikidata cache are kept.',
   'refresh.running': 'Refreshing…', 'refresh.failed': 'Could not refresh: {0}',
-  'panel.calendar': 'Calendar', 'panel.journal': 'Journal',
   'action.showCalendar': 'Show calendar', 'action.showJournal': 'Show journal',
   'calendar.view': 'Calendar view', 'calendar.month': 'Month', 'calendar.week': 'Week', 'calendar.day': 'Day', 'calendar.agenda': 'Schedule',
   'calendar.prev': 'Previous period', 'calendar.next': 'Next period', 'calendar.today': 'Today',
@@ -272,6 +279,14 @@ const en: Record<Key, string> = {
   'stack.group.add': 'Add', 'stack.group.ops': 'Operations', 'stack.group.arrange': 'Arrange', 'short.fillSlots': 'Fill in',
   'settings.palette': 'Colours', 'palette.violet': 'Violet', 'palette.ocean': 'Ocean', 'palette.forest': 'Forest',
   'palette.terracotta': 'Terracotta', 'palette.rose': 'Rose', 'palette.graphite': 'Graphite',
+  'panel.views': 'Views', 'views.choose': 'Choose the view', 'view.calendar': 'Calendar', 'view.journal': 'Journal', 'view.people': 'People',
+  'action.showPeople': 'Show people', 'action.showMe': 'Show my page',
+  'people.search': 'Filter people', 'people.failed': 'People unavailable: {0}', 'people.create': 'New person', 'people.change': 'Change',
+  'people.none': 'People you add, or mention in an appointment, an activity or a debt, will appear here.',
+  'people.empty': 'Nothing is linked to this person yet.', 'people.emptyMe': 'Your ideas, activities, appointments and tasks will appear here.',
+  'people.newIdea': 'Idea', 'people.newActivity': 'Activity', 'people.due': 'due {0}',
+  'people.ideas': 'Ideas', 'people.activities': 'Activities', 'people.appointments': 'Appointments', 'people.tasks': 'Tasks', 'people.money': 'Debts and borrowings',
+  'people.wishes': 'To see, read or do', 'people.notes': 'Journal entries', 'people.expenses': 'Expenses', 'people.others': 'Other links',
 }
 
 const dictionaries = { fr, en }

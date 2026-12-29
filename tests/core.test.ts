@@ -9,6 +9,7 @@ import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
 import { expectsOperation, expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
+import { readPerson } from '../src/core/people'
 import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
@@ -461,6 +462,60 @@ describe('calendar and journal', () => {
     expect(readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))).toEqual(before)
     expect(await repo.dateTimeStatements(APPOINTMENT, DATE_LINKS)).toEqual([])
     expect(await repo.statementsAbout('Nd20261228')).toMatchObject([{ s: 'Nold', p: 'P585', justifications: ['Nmail'] }])
+  })
+})
+
+describe('people', () => {
+  const now = new Date(2026, 11, 29, 10)
+  const link = async (...triples: [string, string, string][]) => apply(...triples.flatMap(([s, p, o]) => [e(s), e(p), e(o), op('addLink')]))
+  const make = async (template: string, node: string, values: Record<string, string> = {}, when = now) => {
+    let items = instantiate(BUILT_IN.find((x) => x.id === template)!, 'fr', when)
+    for (const [name, entity] of Object.entries({ node, ...values })) {
+      const key = items.map((i) => slotOf(i)?.key).find((k) => k?.endsWith(`/${name}`))!
+      items = fillSlot(items, key, { entity, draft: name === 'node' ? { label: node, description: '', lang: 'fr' } : undefined })
+    }
+    await apply(...items)
+  }
+  const page = async (id: string) => {
+    const { facts, groups } = readPerson(id, await repo.around(id), now)
+    return { facts, groups: Object.fromEntries(groups.map((g) => [g.name, g.items.map((i) => i.node)])) }
+  }
+
+  it('lists me first, then whoever is human or used as a person', async () => {
+    expect(await repo.people()).toEqual(['Nme'])
+    await apply(draft('Nbob', 'Bob'), draft('Nalice', 'Alice'), draft('Nteam', 'Team'), draft('Nparty', 'Party'))
+    await link(['Nbob', 'P31', 'Q5'], ['Nalice', 'P108', 'Q90'], ['Nteam', 'P31', 'Q43229'], ['Nparty', 'P710', 'Nteam'], ['Nparty', 'P710', 'Q937'])
+    const people = await repo.people()
+    expect(people[0]).toBe('Nme')
+    expect(people.slice(1).sort()).toEqual(['Nalice', 'Nbob', 'Q937'])
+  })
+
+  it('gives me what is attributed to nobody, and others what names them', async () => {
+    await apply(draft('Nbob', 'Bob'))
+    await link(['Nbob', 'P31', 'Q5'], ['Nbob', 'P108', 'Q90'])
+    await make('idea', 'Nmine', {}, new Date(2026, 11, 1))
+    await make('idea', 'Nlater')
+    await make('idea', 'Nhis', { author: 'Nbob' })
+    await make('activity', 'Nwalk', { type: 'Q6537379', who: 'Nbob' })
+    await make('rdv', 'Nrdv')
+    await make('owed', 'Ndebt', { debtor: 'Nbob', amount: 'Q1' })
+    const mine = await page('Nme')
+    expect(mine).toEqual({ facts: [], groups: { ideas: ['Nlater', 'Nmine'], activities: ['Nwalk'], appointments: ['Nrdv'], money: ['Ndebt'] } })
+    expect(await page('Nbob')).toEqual({ facts: [{ property: 'P108', targets: ['Q90'] }], groups: { ideas: ['Nhis'], activities: ['Nwalk'], money: ['Ndebt'] } })
+  })
+
+  it('puts the next appointments and the most urgent tasks first', () => {
+    const l = (node: string, property: string, target: string, value?: string): DatedLink => ({ node, property, target, value })
+    const rdv = (node: string, day: string) => [l(node, 'P31', APPOINTMENT), l(node, 'P585', 'Nd', day)]
+    const task = (node: string, day?: string) => [l(node, 'P31', 'Q759676'), ...(day ? [l(node, 'Rduedate', 'Nd', day)] : [])]
+    const { groups } = readPerson('Nme', [
+      ...rdv('Nold', '2026-10-01'), ...rdv('Nrecent', '2026-12-20'), ...rdv('Nfar', '2027-03-01'), ...rdv('Nsoon', '2026-12-29'),
+      ...rdv('Nweekly', '2020-01-03'), l('Nweekly', 'P2257', 'Q23387'),
+      ...task('Nsomeday'), ...task('Nnext', '2027-01-10'), ...task('Nlate', '2026-12-01'),
+    ], now)
+    expect(groups.map((g) => [g.name, g.items.map((i) => i.node)])).toEqual([
+      ['appointments', ['Nsoon', 'Nweekly', 'Nfar', 'Nrecent', 'Nold']], ['tasks', ['Nlate', 'Nnext', 'Nsomeday']],
+    ])
   })
 })
 
