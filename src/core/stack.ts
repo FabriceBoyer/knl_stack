@@ -191,6 +191,14 @@ export function expectsProperty(items: StackItem[]): boolean {
   return (items.length - start) % 3 === 1
 }
 
+/** True when an operation can use what was just added: a whole triple, or a saved link. */
+export function expectsOperation(items: StackItem[]): boolean {
+  const start = items.findLastIndex((i) => i.kind === 'op' || i.kind === 'statement') + 1
+  const added = items.length - start
+  if (items[start - 1]?.kind === 'statement') return added <= 1 || added % 3 === 0
+  return added > 0 && added % 3 === 0
+}
+
 /** What must be known about both graphs to check the steps. */
 export interface Facts {
   statements: Map<string, Statement>

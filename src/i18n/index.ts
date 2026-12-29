@@ -91,7 +91,7 @@ const fr = {
   'settings.save': 'Enregistrer', 'settings.online': 'Connecté', 'settings.offline': 'Injoignable : {0}',
   'settings.connecting': 'Connexion…', 'settings.api': 'API Wikidata', 'settings.sparql': 'SPARQL Wikidata',
   'settings.sparqlHint': 'Sert aux liens entrants. Accepte aussi un serveur QLever.', 'settings.lang': 'Langue',
-  'settings.theme': 'Thème', 'settings.auto': 'Système', 'settings.light': 'Clair', 'settings.dark': 'Sombre',
+  'settings.theme': 'Luminosité', 'settings.auto': 'Système', 'settings.light': 'Clair', 'settings.dark': 'Sombre',
   'settings.cache': 'Cache Wikidata', 'settings.cacheCount': '{0} entités gardées sur cet appareil', 'settings.clearCache': 'Vider le cache',
   'settings.data': 'Mes données', 'settings.clearNav': 'Effacer l’historique de navigation',
   'settings.clearStacked': 'Effacer l’historique de la pile', 'settings.cleared': 'Effacé', 'settings.mixed':
@@ -140,6 +140,10 @@ const fr = {
   'settings.clearApplied': 'Effacer les piles appliquées', 'value.time': 'Heure',
   'calendar.old': 'Rendez-vous dont le jour et l’heure ne sont pas encore séparés : {0}.', 'calendar.split': 'Préparer la séparation',
   'journal.ahead': 'Jours à venir ({0})', 'journal.hideAhead': 'Masquer les jours à venir',
+  // Stack groups and colour themes
+  'stack.group.add': 'Ajouter', 'stack.group.ops': 'Opérations', 'stack.group.arrange': 'Organiser', 'short.fillSlots': 'Compléter',
+  'settings.palette': 'Couleurs', 'palette.violet': 'Violet', 'palette.ocean': 'Océan', 'palette.forest': 'Forêt',
+  'palette.terracotta': 'Terre cuite', 'palette.rose': 'Rose', 'palette.graphite': 'Graphite',
 }
 export type Key = keyof typeof fr
 
@@ -221,7 +225,7 @@ const en: Record<Key, string> = {
   'settings.save': 'Save', 'settings.online': 'Connected', 'settings.offline': 'Unreachable: {0}',
   'settings.connecting': 'Connecting…', 'settings.api': 'Wikidata API', 'settings.sparql': 'Wikidata SPARQL',
   'settings.sparqlHint': 'Used for incoming links. A QLever server works too.', 'settings.lang': 'Language',
-  'settings.theme': 'Theme', 'settings.auto': 'System', 'settings.light': 'Light', 'settings.dark': 'Dark',
+  'settings.theme': 'Brightness', 'settings.auto': 'System', 'settings.light': 'Light', 'settings.dark': 'Dark',
   'settings.cache': 'Wikidata cache', 'settings.cacheCount': '{0} entities kept on this device', 'settings.clearCache': 'Clear cache',
   'settings.data': 'My data', 'settings.clearNav': 'Clear navigation history',
   'settings.clearStacked': 'Clear stack history', 'settings.cleared': 'Cleared', 'settings.mixed':
@@ -265,6 +269,9 @@ const en: Record<Key, string> = {
   'settings.clearApplied': 'Clear applied stacks', 'value.time': 'Time',
   'calendar.old': 'Appointments whose day and time are not separated yet: {0}.', 'calendar.split': 'Prepare the separation',
   'journal.ahead': 'Days to come ({0})', 'journal.hideAhead': 'Hide days to come',
+  'stack.group.add': 'Add', 'stack.group.ops': 'Operations', 'stack.group.arrange': 'Arrange', 'short.fillSlots': 'Fill in',
+  'settings.palette': 'Colours', 'palette.violet': 'Violet', 'palette.ocean': 'Ocean', 'palette.forest': 'Forest',
+  'palette.terracotta': 'Terracotta', 'palette.rose': 'Rose', 'palette.graphite': 'Graphite',
 }
 
 const dictionaries = { fr, en }

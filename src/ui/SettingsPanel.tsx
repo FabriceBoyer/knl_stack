@@ -1,7 +1,7 @@
-import { Download, RotateCw, Trash2 } from 'lucide-react'
+import { Check, Download, RotateCw, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { normalizeServerUrl } from '../core/sparql'
-import { DEFAULTS } from '../state/settings'
+import { DEFAULTS, PALETTES } from '../state/settings'
 import { clearHistory, exportGraph, notify, reconnect, refreshInterface, updateSettings, useStore, wikidata } from '../state/store'
 import { useLang, useT } from './hooks'
 import { Segments } from './SearchPanel'
@@ -61,6 +61,15 @@ export function SettingsPanel() {
         <h3>{t('settings.theme')}</h3>
         <Segments value={settings.theme} onChange={(theme) => updateSettings({ theme })} label={t('settings.theme')}
           options={[['auto', 'settings.auto'], ['light', 'settings.light'], ['dark', 'settings.dark']]} />
+        <h3>{t('settings.palette')}</h3>
+        <div className="swatches" role="radiogroup" aria-label={t('settings.palette')}>
+          {PALETTES.map((p) => (
+            <button key={p} className="swatch" role="radio" data-palette={p} aria-checked={settings.palette === p} onClick={() => updateSettings({ palette: p })}>
+              <span aria-hidden>{['--view', '--stack', '--stackable', '--link'].map((c) => <i key={c} style={{ background: `var(${c})` }} />)}</span>
+              <span>{t(`palette.${p}`)}{settings.palette === p && <Check aria-hidden />}</span>
+            </button>
+          ))}
+        </div>
       </section>
       <section>
         <h3>{t('settings.interface')}</h3>

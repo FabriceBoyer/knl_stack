@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import oxigraph from 'oxigraph'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Entity, Summary } from '../src/core/model'
@@ -6,11 +7,13 @@ import { buildChanges, checkStack } from '../src/core/plan'
 import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
-import { expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
+import { expectsOperation, expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { amountNode, dateNode, dateTimeNode, placeNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
+
+import { PALETTES } from '../src/state/settings'
 
 /** A real Oxigraph, in memory: the same engine as the server. */
 class MemoryClient implements SparqlClient {
@@ -458,6 +461,37 @@ describe('calendar and journal', () => {
     expect(readAppointments(await repo.dated(APPOINTMENT, APPOINTMENT_LINKS))).toEqual(before)
     expect(await repo.dateTimeStatements(APPOINTMENT, DATE_LINKS)).toEqual([])
     expect(await repo.statementsAbout('Nd20261228')).toMatchObject([{ s: 'Nold', p: 'P585', justifications: ['Nmail'] }])
+  })
+})
+
+describe('next move', () => {
+  it('offers operations once there is something to use', () => {
+    const triple = [e('Q1'), e('P6'), e('Q2')]
+    const link: StackItem = { id: 'l', kind: 'statement', statement: { id: 's1', s: 'Q1', p: 'P6', o: 'Q2', justifications: [] } }
+    expect([[], triple.slice(0, 1), triple.slice(0, 2), triple, [...triple, op('addLink')], [...triple, op('addLink'), ...triple], [link], [link, e('Q3')]].map(expectsOperation))
+      .toEqual([false, false, false, true, false, true, true, true])
+  })
+})
+
+/** Readable text in every colour theme (WCAG AA). */
+describe('colour themes', () => {
+  const css = (name: string) => readFileSync(`src/ui/${name}.css`, 'utf8')
+  const colours = (text: string, side: 1 | 2) => Object.fromEntries([...text.matchAll(/--(\w+): light-dark\((#\w{6}), (#\w{6})\)/g)].map((m) => [m[1], m[1 + side]]))
+  const light = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [light(a), light(b)].sort((m, n) => n - m)
+    return (x + 0.05) / (y + 0.05)
+  }
+  const blocks = [...css('palettes').matchAll(/\[data-palette='(\w+)'\] \{([^}]*)\}/g)]
+  it('has a block for each choice', () => expect(blocks.map((b) => b[1])).toEqual([...PALETTES]))
+  it.each(blocks.map((b) => [b[1], b[2]]))('%s', (_, block) => {
+    for (const side of [1, 2] as const) {
+      const c = { ...colours(css('styles'), side), ...colours(block, side) }
+      const weak = ['bg', 'surface'].flatMap((under) => ['ink', 'muted', 'view', 'stack', 'stackable', 'link', 'tool', 'error', 'template']
+        .filter((x) => contrast(c[x], c[under]) < 4.5).map((x) => `${x} on ${under}: ${contrast(c[x], c[under]).toFixed(2)}`))
+      expect(weak).toEqual([])
+    }
   })
 })
 

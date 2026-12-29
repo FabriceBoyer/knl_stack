@@ -5,12 +5,13 @@ import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, LayoutTemplate, ListChecks, SquareDashed, X } from 'lucide-react'
 import { useState } from 'react'
 import { isProperty, pickText } from '../core/model'
-import { entitiesOf, type StackError, type StackItem, type Step } from '../core/stack'
+import { entitiesOf, expectsOperation, type StackError, type StackItem, type Step } from '../core/stack'
 import type { Key } from '../i18n'
 import { action, isEnabled } from '../state/actions'
 import { openSlots, removeItem, replaceItems, useStore } from '../state/store'
 import { EntityDetails, Justifications, Mark } from './Entity'
 import { arrowNavigation, useLabels, useLang, useT, useTexts } from './hooks'
+import { Segments } from './SearchPanel'
 
 function ErrorText({ error }: { error: StackError }) {
   const t = useT()
@@ -102,25 +103,70 @@ function StackRow({ item, invalid, open, onToggle }: { item: StackItem; invalid:
   )
 }
 
-function ActionButton({ id, short, primary, disabled }: { id: string; short: Key; primary?: boolean; disabled?: boolean }) {
+function ActionButton({ id, short, tone, primary, disabled }: { id: string; short: Key; tone?: string; primary?: boolean; disabled?: boolean }) {
   const t = useT()
   const a = action(id)
   return (
-    <button className="tile" data-tone={a.category} data-primary={primary || undefined} disabled={disabled || !isEnabled(a)} title={t(a.label)} onClick={a.run}>
+    <button className="tile" data-tone={tone ?? a.category} data-primary={primary || undefined} disabled={disabled || !isEnabled(a)} title={t(a.label)} onClick={a.run}>
       <a.icon aria-hidden /><span>{t(short)}</span>
     </button>
   )
 }
 
-/** Every operation of the stack, most used first: the first rows show without scrolling. */
-const TILES: [string, Key][] = [
-  ['clear', 'short.clear'], ['removeLast', 'short.removeLast'], ['restoreLast', 'short.restoreLast'],
-  ['addLink', 'short.addLink'], ['removeLink', 'short.removeLink'], ['addJustification', 'short.addJustification'], ['showSearch', 'short.search'],
-  ['editNode', 'short.editNode'], ['deleteNode', 'short.deleteNode'], ['undo', 'action.undo'], ['redo', 'action.redo'],
-  ['addFavorite', 'short.addFavorite'], ['removeFavorite', 'short.removeFavorite'], ['duplicateLast', 'short.duplicateLast'], ['swapLast', 'short.swapLast'],
-  ['addSelection', 'short.addSelection'], ['create', 'short.create'], ['templates', 'short.templates'], ['saveTemplate', 'short.saveTemplate'],
-  ['pushMe', 'slots.me'], ['pushToday', 'calendar.today'], ['pushNow', 'short.pushNow'], ['pushHere', 'short.pushHere'], ['pushValue', 'short.pushValue'],
+type GroupId = 'add' | 'ops' | 'arrange'
+/** The same order as the work itself: put items, use them in operations, then tidy up. */
+const GROUPS: { id: GroupId; tone: string; tiles: [string, Key][] }[] = [
+  {
+    id: 'add', tone: 'stack', tiles: [
+      ['showSearch', 'short.search'], ['create', 'short.create'], ['addSelection', 'short.addSelection'], ['templates', 'short.templates'], ['showApplied', 'history.restack'],
+      ['pushMe', 'slots.me'], ['pushToday', 'calendar.today'], ['pushNow', 'short.pushNow'], ['pushHere', 'short.pushHere'], ['pushValue', 'short.pushValue'],
+    ],
+  },
+  {
+    id: 'ops', tone: 'stackable', tiles: [
+      ['addLink', 'short.addLink'], ['removeLink', 'short.removeLink'], ['addJustification', 'short.addJustification'], ['editNode', 'short.editNode'], ['deleteNode', 'short.deleteNode'],
+      ['addFavorite', 'short.addFavorite'], ['removeFavorite', 'short.removeFavorite'],
+    ],
+  },
+  {
+    id: 'arrange', tone: 'tool', tiles: [
+      ['duplicateLast', 'short.duplicateLast'], ['swapLast', 'short.swapLast'], ['restoreLast', 'short.restoreLast'], ['fillSlots', 'short.fillSlots'], ['saveTemplate', 'short.saveTemplate'],
+    ],
+  },
 ]
+
+/** One group at a time on a small screen, all of them on a large one. */
+function StackActions({ canApply }: { canApply: boolean }) {
+  const t = useT()
+  const ready = useStore((s) => expectsOperation(s.items))
+  const [group, setGroup] = useState<GroupId>(ready ? 'ops' : 'add')
+  // Follows the stack when the next move changes; a group chosen by hand stays until then.
+  const [followed, setFollowed] = useState(ready)
+  if (followed !== ready) {
+    setFollowed(ready)
+    setGroup(ready ? 'ops' : 'add')
+  }
+  return (
+    <>
+      <div className="stack-groups">
+        <Segments value={group} onChange={setGroup} label={t('stack.operations')} options={GROUPS.map((g) => [g.id, `stack.group.${g.id}`] as const)} />
+        {GROUPS.map((g) => (
+          <section key={g.id} data-shown={g.id === group || undefined} aria-label={t(`stack.group.${g.id}`)}>
+            <h4>{t(`stack.group.${g.id}`)}</h4>
+            <div className="tiles">{g.tiles.map(([id, short]) => <ActionButton key={id} id={id} short={short} tone={g.tone} />)}</div>
+          </section>
+        ))}
+      </div>
+      <div className="tiles stack-bar" role="group" aria-label={t('panel.stack')}>
+        <ActionButton id="undo" short="action.undo" tone="tool" />
+        <ActionButton id="redo" short="action.redo" tone="tool" />
+        <ActionButton id="removeLast" short="short.removeLast" tone="tool" />
+        <ActionButton id="clear" short="short.clear" tone="tool" />
+        <ActionButton id="apply" short="short.apply" primary disabled={!canApply} />
+      </div>
+    </>
+  )
+}
 
 export function StackPanel() {
   const t = useT()
@@ -176,10 +222,7 @@ export function StackPanel() {
         {slots > 0 && (
           <button className="button" data-tone="template" onClick={() => openSlots()}><ListChecks />{t('slots.fillCount', slots)}</button>
         )}
-        <div className="tiles" role="group" aria-label={t('stack.operations')}>
-          <ActionButton id="apply" short="short.apply" primary disabled={problem || !check || busy !== null} />
-          {TILES.map(([id, short]) => <ActionButton key={id} id={id} short={short} />)}
-        </div>
+        <StackActions canApply={!problem && !!check && busy === null} />
       </div>
     </>
   )

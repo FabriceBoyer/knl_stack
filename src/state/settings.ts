@@ -1,12 +1,16 @@
 import type { Lang } from '../core/model'
 import { systemLang } from '../i18n'
 
+export const PALETTES = ['violet', 'ocean', 'forest', 'terracotta', 'rose', 'graphite'] as const
+export type Palette = (typeof PALETTES)[number]
+
 export interface Settings {
   server: string
   api: string
   sparql: string
   lang: 'auto' | Lang
   theme: 'auto' | 'light' | 'dark'
+  palette: Palette
   /** Last calendar view used on this device. */
   calendar: 'month' | 'week' | 'day' | 'agenda'
 }
@@ -16,6 +20,7 @@ export const DEFAULTS: Settings = {
   sparql: 'https://query.wikidata.org/sparql',
   lang: 'auto',
   theme: 'auto',
+  palette: 'violet',
   calendar: 'month',
 }
 const KEY = 'knl-settings'
@@ -39,4 +44,12 @@ export function applyAppearance(s: Settings) {
   root.lang = resolveLang(s)
   if (s.theme === 'auto') delete root.dataset.theme
   else root.dataset.theme = s.theme
+  root.dataset.palette = s.palette
+  // The browser's own bar follows the page.
+  let bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])')
+  if (!bar) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove())
+    bar = document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'theme-color' }))
+  }
+  bar.content = getComputedStyle(document.body).backgroundColor
 }

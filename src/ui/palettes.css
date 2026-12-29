@@ -1,0 +1,43 @@
+/* Colour themes. Each one names its colours for light and dark; orange operations and green links
+   keep their meaning everywhere, and only move away when the accent would come too close. */
+/* Repeated here so that a preview never borrows these from the theme in use. */
+[data-palette] { --stackable: light-dark(#b84a00, #ff9a4a); --link: light-dark(#08735a, #62d9b6); --template: light-dark(#7d5a00, #edc35a); }
+[data-palette='violet'] {
+  --bg: light-dark(#f1eff6, #14111b); --surface: light-dark(#ffffff, #1f1a2a); --raised: light-dark(#f7f5fb, #2a2438);
+  --ink: light-dark(#1e1830, #efebf7); --muted: light-dark(#645d78, #a9a1bd); --line: light-dark(#dfdaea, #383049);
+  --view: light-dark(#5b45b8, #b9a8ff); --stack: light-dark(#8a2bab, #dc8df5);
+}
+[data-palette='ocean'] {
+  --bg: light-dark(#edf3f8, #0d151d); --surface: light-dark(#ffffff, #16212c); --raised: light-dark(#f4f8fb, #20303e);
+  --ink: light-dark(#10222f, #e6eff6); --muted: light-dark(#4f6575, #9db2c3); --line: light-dark(#d3dfe8, #2a3b4a);
+  --view: light-dark(#1560a8, #86c1ff); --stack: light-dark(#3d4fb5, #aab6ff);
+}
+[data-palette='forest'] {
+  --bg: light-dark(#eef4ee, #0f1711); --surface: light-dark(#ffffff, #18231b); --raised: light-dark(#f5f9f5, #233027);
+  --ink: light-dark(#15251a, #e7f1e9); --muted: light-dark(#516658, #a0b5a6); --line: light-dark(#d5e2d7, #2d3e32);
+  --view: light-dark(#2a6b35, #8fd79a); --stack: light-dark(#5c6000, #cfd75e); --link: light-dark(#17658a, #74cbea);
+}
+[data-palette='terracotta'] {
+  --bg: light-dark(#f8f1ea, #1b1410); --surface: light-dark(#ffffff, #271d17); --raised: light-dark(#fcf7f2, #352820);
+  --ink: light-dark(#2e1d12, #f7ece3); --muted: light-dark(#735c4b, #c2aa99); --line: light-dark(#eadccf, #46362b);
+  --view: light-dark(#a33b1c, #ffab8a); --stack: light-dark(#9a2f5c, #ff9fc2); --stackable: light-dark(#875600, #f0bb55); --template: light-dark(#5f6400, #cdd262);
+}
+[data-palette='rose'] {
+  --bg: light-dark(#faeff4, #1c1118); --surface: light-dark(#ffffff, #291a23); --raised: light-dark(#fdf6f9, #382531);
+  --ink: light-dark(#311525, #f9eaf2); --muted: light-dark(#755969, #c4a6b6); --line: light-dark(#efdbe5, #4b3341);
+  --view: light-dark(#a82a68, #ff9dc8); --stack: light-dark(#7d35a8, #dba0ff);
+}
+[data-palette='graphite'] {
+  --bg: light-dark(#f1f1f1, #121212); --surface: light-dark(#ffffff, #1d1d1d); --raised: light-dark(#f7f7f7, #2a2a2a);
+  --ink: light-dark(#191919, #f0f0f0); --muted: light-dark(#5f5f5f, #adadad); --line: light-dark(#dcdcdc, #3a3a3a);
+  --view: light-dark(#333333, #e2e2e2); --stack: light-dark(#505050, #c4c4c4);
+}
+
+.swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* Each button wears its own theme, so it shows the real colours, light or dark. */
+.swatch { min-height: 76px; padding: 10px; display: grid; gap: 8px; align-content: center; justify-items: start; border-radius: var(--radius); background: var(--bg); color: var(--ink); border: 2px solid var(--line); font-size: 0.85rem; font-weight: 600; }
+.swatch[aria-checked='true'] { border-color: var(--view); }
+.swatch > span:first-child { display: flex; gap: 4px; }
+.swatch i { width: 18px; height: 18px; border-radius: 50%; }
+.swatch > span:last-child { display: flex; align-items: center; gap: 4px; }
+.swatch svg { width: 15px; height: 15px; color: var(--view); }

@@ -69,6 +69,8 @@ Alice                       ← 1  sujet
 
 Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres liens à toute entité Wikidata.
 
+Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utiliser dans des **Opérations**, puis **Organiser**. Sur téléphone, un seul groupe est affiché ; il passe de lui-même à « Opérations » quand un sujet, une propriété et un objet sont empilés. Annuler, Rétablir, Retirer, Vider et Appliquer restent toujours en bas.
+
 ### Les modèles
 
 « Partir d'un modèle » ajoute des éléments à la pile et ouvre un formulaire avec les champs à compléter. Rien n'est écrit dans le graphe : tu relis la pile, puis tu l'appliques toi-même. Un champ facultatif laissé vide est ignoré. Modèles fournis : rendez-vous simple ou détaillé, note de journal, argent qu'on me doit, emprunt, idée, activité faite, tâche, personne rencontrée, dépense, chose à voir ou lire, lieu à retenir.
@@ -102,12 +104,12 @@ Les deux boutons de création préparent une pile, comme les modèles : l'élém
 | --- | --- |
 | Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite. Le titre « Wikidata » ouvre la page de l'entité |
-| Pile | Les modifications en préparation, et toutes les opérations ; la grille de boutons défile |
+| Pile | Les modifications en préparation, et toutes les opérations , en trois groupes : Ajouter, Opérations, Organiser |
 | Calendrier | Tes rendez-vous, par mois, semaine, jour ou en planning |
 | Journal | Tout ce qui est lié à chaque jour, le plus récent en haut |
 | Historique | Favoris, navigation, objets empilés et 30 dernières piles appliquées, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
 | Documentation | L'aide, dans l'application |
-| Réglages | Serveurs, langue, thème, cache, export, version et rafraîchissement de l'interface |
+| Réglages | Serveurs, langue, mode clair ou sombre, couleurs (six thèmes, propres à chaque appareil), cache, export, version et rafraîchissement de l'interface |
 
 Si une ancienne version reste affichée après une mise à jour, **Réglages → Rafraîchir l'interface** recharge la dernière en ignorant le cache du navigateur, sans toucher à tes données.
 

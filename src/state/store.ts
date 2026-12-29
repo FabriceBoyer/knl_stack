@@ -755,6 +755,7 @@ export async function exportGraph() {
 export function start() {
   if (new URLSearchParams(location.search).has(REFRESH)) history.replaceState(null, '', location.pathname + location.hash)
   applyAppearance(get().settings)
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyAppearance(get().settings))
   followHash()
   window.addEventListener('popstate', followHash)
   window.addEventListener('hashchange', followHash)

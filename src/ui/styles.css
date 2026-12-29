@@ -165,8 +165,8 @@ kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--line); border
 .stack-line .icon-button { color: var(--muted); }
 .handle { width: 36px; height: 48px; flex: none; display: grid; place-items: center; color: var(--muted); cursor: grab; }
 .stack-foot .notice { max-height: 24dvh; overflow-y: auto; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.tile { min-width: 0; min-height: 52px; padding: 6px 2px; border-radius: 12px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 0.75rem; font-weight: 550; background: color-mix(in srgb, var(--tone) 14%, var(--surface)); }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tile { min-width: 0; min-height: 52px; padding: 6px 2px; border-radius: 12px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 0.72rem; font-weight: 550; background: color-mix(in srgb, var(--tone) 14%, var(--surface)); }
 .tile svg { width: 18px; height: 18px; color: var(--tone); }
 .tile[data-primary] { background: var(--stack); color: var(--bg); }
 .tile[data-primary] svg { color: inherit; }
@@ -338,9 +338,6 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 .day-number span { height: 26px; }
 .agenda-row time { width: 6.8em; }
 
-/* Half a row shows at the edge: there is more to scroll to. */
-.tiles { max-height: 206px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-@media (min-width: 760px) and (min-height: 800px) { .tiles { max-height: 322px; } }
 .tile:focus-visible { outline-offset: -2px; }
 
 /* ---------- Applied stacks ---------- */
@@ -354,3 +351,15 @@ label.check input { width: 20px; height: 20px; min-height: 0; accent-color: var(
 .journal [data-today] .day-stamp { color: var(--view); }
 .journal .agenda-row time { width: 5.6em; overflow-wrap: anywhere; }
 .journal .agenda-row .row-main { padding: 8px 10px; }
+
+/* ---------- Stack actions ---------- */
+.stack-groups { display: grid; gap: 8px; }
+.stack-groups h4, .stack-groups > section:not([data-shown]) { display: none; }
+/* Room for two rows whatever the group, so that nothing moves under the finger. */
+.stack-groups > section { min-height: 110px; }
+.stack-bar { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); padding-top: 8px; border-top: 1px solid var(--line); }
+@media (min-width: 760px) and (min-height: 800px) {
+  .stack-groups > .segments { display: none; }
+  .stack-groups > section, .stack-groups > section:not([data-shown]) { display: grid; gap: 4px; min-height: 0; }
+  .stack-groups h4 { display: block; }
+}
