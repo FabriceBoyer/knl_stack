@@ -5,7 +5,7 @@ export const PALETTES = ['violet', 'ocean', 'forest', 'terracotta', 'rose', 'gra
 export type Palette = (typeof PALETTES)[number]
 
 /** Views of the dedicated panel, in the order of its tabs. */
-export const VIEWS = ['calendar', 'journal', 'people'] as const
+export const VIEWS = ['calendar', 'journal', 'people', 'table'] as const
 export type View = (typeof VIEWS)[number]
 
 export interface Settings {

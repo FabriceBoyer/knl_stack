@@ -11,6 +11,7 @@ import { expectsOperation, expectsProperty, parseStack, type OpName, type StackI
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, dueReminders, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
+import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
 import { readPerson } from '../src/core/people'
 import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
@@ -587,6 +588,36 @@ describe('reminders', () => {
     expect(flat).toContain('é\\nfin')
     expect(file.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)).toBe(true)
     expect([day(30, 13), day(31), new Date(2027, 1, 3)].map((now) => list.filter((a) => isUpcoming(a, now)).map((a) => a.node))).toEqual([['Na', 'Nb'], ['Nb'], []])
+  })
+})
+
+describe('table', () => {
+  const q = (more: Partial<TableQuery> = {}): TableQuery => ({ text: '', filters: {}, sort: 's', down: false, ...more })
+  it('lists what was added, and nothing of the application state', async () => {
+    const described: StackItem = { id: 'd', kind: 'entity', entity: 'Nbob', draft: { label: 'Bob', description: 'Ami, "vieux"', lang: 'fr' } }
+    await apply(described, e('P108'), e('Q90'), op('addLink'), e('Q142'), op('addJustification'))
+    await apply(draft('Nalone', 'Élan'))
+    const amount = (text: string) => { const x = amountNode(text, 'EUR')!; return { id: `a${n++}`, kind: 'entity', entity: x.id, draft: x.text } as StackItem }
+    await apply(e('Nbob'), draft('Ramount', 'montant'), amount('1250'), op('addLink'), e('Nbob'), e('Ramount'), amount('90'), op('addLink'))
+    await apply(e('Nbob'), op('addFavorite'))
+    await repo.touch('Nbob', 'lastVisited', new Date().toISOString())
+    const table = await repo.table()
+    const nameOf = (id: string) => table.names.get(id)?.fr ?? id
+    const read = (more?: Partial<TableQuery>) => queryTable(table, q(more), nameOf, 'fr').map((r) => `${nameOf(r.s)} | ${nameOf(r.p)} | ${nameOf(r.o)}`)
+    expect(read()).toEqual([
+      'Bob | description | Ami, "vieux"', 'Bob | montant | 90 €', 'Bob | montant | 1250 €'.replace('1250', table.names.get('Na125000eur')!.fr.replace(' €', '')), 'Bob | Nom P108 | Nom Q90', 'Élan | name | Élan',
+    ])
+    expect(table.rows.every((r) => r.added)).toBe(true)
+    expect(read({ text: 'elan' })).toHaveLength(1)
+    expect(read({ text: 'bob q142' })).toEqual(['Bob | Nom P108 | Nom Q90'])
+    expect(read({ filters: { p: 'Ramount' }, sort: 'o', down: true })[0]).toContain('250')
+    expect(read({ filters: { s: 'Nalone', p: 'P108' } })).toEqual([])
+    expect(read({ sort: 's', down: true })[0]).toBe('Élan | name | Élan')
+    const rows = queryTable(table, q(), nameOf, 'fr')
+    expect(runs(rows, 's')).toEqual([4, 0, 0, 0, 1])
+    expect(runs(rows, 'p')).toEqual([1, 2, 0, 1, 1])
+    expect(runs(rows, 'added')).toEqual([1, 1, 1, 1, 1])
+    expect(toCsv(rows.slice(0, 1), nameOf, ['a'])).toMatch(/^a\r\nBob,description,"Ami, ""vieux""",Nbob,description,,\d{4}-/)
   })
 })
 

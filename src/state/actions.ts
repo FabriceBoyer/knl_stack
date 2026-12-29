@@ -1,7 +1,7 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  CalendarArrowDown, UsersRound, type LucideIcon,
+  CalendarArrowDown, Table2, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
 import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
@@ -48,6 +48,7 @@ export const ACTIONS: Action[] = [
   { id: 'showJournal', label: 'action.showJournal', category: 'view', icon: NotebookText, run: () => show('views', { view: 'journal' }) },
   { id: 'showPeople', label: 'action.showPeople', category: 'view', icon: UsersRound, run: () => show('views', { view: 'people', person: null }) },
   { id: 'showMe', label: 'action.showMe', category: 'view', icon: UserRound, run: () => show('views', { view: 'people', person: ME }) },
+  { id: 'showTable', label: 'action.showTable', category: 'view', icon: Table2, run: () => show('views', { view: 'table' }) },
   { id: 'showFavorites', label: 'action.showFavorites', category: 'view', icon: Star, run: () => show('history', { tab: 'favorites' }) },
   { id: 'showNavHistory', label: 'action.showNavHistory', category: 'view', icon: Clock, run: () => show('history', { tab: 'nav' }) },
   { id: 'showStackHistory', label: 'action.showStackHistory', category: 'view', icon: History, run: () => show('history', { tab: 'stack' }) },

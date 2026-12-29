@@ -1,8 +1,9 @@
-import { fold, tripleKey, type EntityId, type Statement, type Summary, type Triple } from './model'
+import { fold, tripleKey, type EntityId, type Statement, type Summary, type Texts, type Triple } from './model'
 import { APP_GRAPH, PREFIXES, idOf, iri, literal, propIris, statementIri, type Quad } from './rdf'
 import type { DatedLink } from './calendar'
 import { FROM_PERSON, OWN_DATES, OWN_TYPES, readPeople, TO_PERSON } from './people'
 import { ME } from './special'
+import { buildTable, type GraphTable, type OwnNode } from './table'
 import type { Row, SparqlClient, Term } from './sparql'
 
 export type Dated = Map<EntityId, string>
@@ -123,6 +124,36 @@ export class Repository {
       const [node, property, target] = [r.n, r.p, r.o].map((x) => idOf(x!.value))
       return node && property && target ? [{ node, property, target, value: r.v?.value, created: r.created?.value, reverse: !!r.reverse }] : []
     })
+  }
+
+  /** The whole personal knowledge at once, names included; favorites, histories and stacks are elsewhere. */
+  async table(): Promise<GraphTable> {
+    const [statements, dates, labels, own, typed] = await Promise.all([
+      this.statements(''),
+      this.select('SELECT ?st ?at WHERE { ?st a wikibase:Statement ; schema:dateCreated ?at }'),
+      this.select('SELECT ?e ?text WHERE { ?e rdfs:label ?text }'),
+      this.select(`SELECT ?e ?at ?text WHERE { VALUES ?type { knl:Node knl:Property } ?e a ?type .
+        OPTIONAL { ?e schema:dateCreated ?at } OPTIONAL { ?e schema:description ?text } }`),
+      this.select('SELECT ?e ?v WHERE { ?e rdf:value ?v }'),
+    ])
+    const names = new Map<EntityId, Texts>()
+    for (const r of labels) {
+      const id = idOf(r.e!.value)
+      if (id) names.set(id, { ...names.get(id), [r.text!['xml:lang'] ?? 'mul']: r.text!.value })
+    }
+    const nodes = new Map<EntityId, OwnNode>()
+    for (const r of own) {
+      const id = idOf(r.e!.value)
+      if (!id) continue
+      const node = nodes.get(id) ?? { id, added: r.at?.value, descriptions: {} }
+      if (r.text) node.descriptions[r.text['xml:lang'] ?? 'mul'] = r.text.value
+      nodes.set(id, node)
+    }
+    const byId = (rows: Row[], key: string, value: string) => new Map(rows.flatMap((r) => {
+      const id = idOf(r[key]!.value)
+      return id ? [[id, r[value]!.value] as const] : []
+    }))
+    return buildTable(statements, byId(dates, 'st', 'at'), [...nodes.values()], names, byId(typed, 'e', 'v'))
   }
 
   /** Me, then everyone the graph mentions as a person. */

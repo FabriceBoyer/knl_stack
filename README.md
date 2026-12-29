@@ -85,7 +85,7 @@ Les boutons suivent l'ordre du travail : **Ajouter** des éléments, les utilise
 
 « Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache . « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
 
-### Les vues : calendrier, journal, personnes
+### Les vues : calendrier, journal, personnes, table
 
 Le panneau **Vues** réunit les vues spécifiques ; celle affichée se choisit en haut, et chaque appareil retient la sienne.
 
@@ -103,6 +103,12 @@ La vue **Personnes** rassemble tout ce qui est connu de quelqu'un : ses liens (e
 - Une personne est un nœud de nature « être humain » (Q5), ou un nœud sans nature cité comme tel : participant, auteur, débiteur, prêteur, parent, conjoint…, ou qui a un employeur, un métier, une date de naissance…
 - Ta page montre aussi ce qui n'est attribué à personne : une idée ou une activité datée est la tienne, sauf si elle a un auteur (P50 ou P170). Un nœud daté dont la nature n'est pas reconnue est rangé dans les activités.
 - Depuis la page d'une personne, « Idée » la met comme auteur et « Activité » comme participante.
+
+La vue **Table** montre uniquement ce que tu as ajouté au graphe, un triplet par ligne : tes liens (avec leurs justifications), les descriptions de tes nœuds, et le nom de ceux qui n'ont encore aucun lien. Les favoris, historiques, piles et les données de Wikidata n'y sont pas.
+
+- Filtre par texte (nom ou identifiant, sans accent ni majuscule nécessaires) et par propriété, et trie par sujet, propriété, objet ou date d'ajout. Dates et montants se trient par valeur. Les cellules identiques de la colonne triée sont regroupées.
+- Touche une cellule pour ouvrir le nœud, filtrer sur cette valeur, ou empiler le nœud ou le lien entier.
+- « Exporter en CSV » enregistre les lignes filtrées, avec noms et identifiants.
 
 Les boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
 
@@ -126,7 +132,7 @@ La description d'un objet personnel commence par ton texte et continue avec ses 
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite. Le titre « Wikidata » ouvre la page de l'entité |
 | Pile | Les modifications en préparation, et toutes les opérations , en trois groupes : Ajouter, Opérations, Organiser |
 | Historique | Favoris, navigation, objets empilés et 30 dernières piles appliquées, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
-| Vues | Au choix : calendrier de tes rendez-vous, journal de chaque jour, ou tout ce qui est connu d'une personne |
+| Vues | Au choix : calendrier de tes rendez-vous, journal de chaque jour, tout ce qui est connu d'une personne, ou table de tes triplets |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, mode clair ou sombre, couleurs (six thèmes, propres à chaque appareil), cache, export, version et rafraîchissement de l'interface |
 

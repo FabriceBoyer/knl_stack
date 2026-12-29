@@ -1,4 +1,4 @@
-import { CalendarDays, NotebookText, UsersRound, type LucideIcon } from 'lucide-react'
+import { CalendarDays, NotebookText, Table2, UsersRound, type LucideIcon } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { VIEWS, type View } from '../state/settings'
 import { show, useStore } from '../state/store'
@@ -6,9 +6,10 @@ import { CalendarPanel } from './CalendarPanel'
 import { useT } from './hooks'
 import { JournalPanel } from './JournalPanel'
 import { PeoplePanel } from './PeoplePanel'
+import { TablePanel } from './TablePanel'
 
 const CONTENT: Record<View, [LucideIcon, ComponentType]> = {
-  calendar: [CalendarDays, CalendarPanel], journal: [NotebookText, JournalPanel], people: [UsersRound, PeoplePanel],
+  calendar: [CalendarDays, CalendarPanel], journal: [NotebookText, JournalPanel], people: [UsersRound, PeoplePanel], table: [Table2, TablePanel],
 }
 
 /** Everything that shows the graph from one angle; the choice stands in place of the title. */
