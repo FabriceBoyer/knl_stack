@@ -153,7 +153,15 @@ Depuis GitHub Pages, indique l'adresse HTTPS du conteneur dans **Réglages → R
 
 « Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache . « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
 
-### Les vues : calendrier, journal, personnes, table
+### Chercher par proximité
+
+Dans la recherche, **Par proximité** trouve des entités par leurs liens plutôt que par leur nom. Donne une ou plusieurs entités de départ : par leur nom, depuis la sélection, depuis la pile, ou avec « Chercher autour » sur une ligne dépliée.
+
+- **Mon graphe** : les entités à un ou deux liens. Celles qui touchent le plus d'entités de départ passent en tête, puis les liens directs, puis les détours les plus parlants. Un détour par une entité liée à tout, comme une nature (P31), compte peu.
+- **Wikidata** : les entités liées directement aux entités de départ qui viennent de Wikidata, dans la limite de 500 liens entrants pour chacune.
+- Chaque ligne dit pourquoi elle est là : « Bob · employeur », ou « Alice · via ACME ». Dates et montants servent de passage sans être listés.
+
+### Les vues : calendrier, journal, personnes, table, texte
 
 Le panneau **Vues** réunit les vues spécifiques ; celle affichée se choisit en haut, et chaque appareil retient la sienne.
 
@@ -179,6 +187,16 @@ La vue **Table** montre uniquement ce que tu as ajouté au graphe, un triplet pa
 - « Nœuds isolés » ne garde que les nœuds sans aucun lien, ni comme justification. « Supprimer » met leur suppression dans la pile, à vérifier avant d'appliquer.
 - « Exporter en CSV » enregistre les lignes filtrées, avec noms et identifiants.
 
+La vue **Texte** transforme un morceau de texte en pile.
+
+1. Écris ou colle le texte, puis « Choisir les mots ».
+2. Touche un mot. Touche le mot voisin pour étendre le choix, un mot au bord pour le réduire. Les noms de ton graphe, les dates, les heures et les montants sont soulignés : un appui les prend en entier.
+3. Choisis l'entité ou la relation trouvée dans ton graphe ou sur Wikidata, corrige la recherche si le mot ne suffit pas (« travaille » → « employeur »), ou crée-la.
+4. Le choix remplit le premier emplacement libre du lien : sujet, propriété ou objet. Touche un emplacement vide pour chercher ce que le texte ne dit pas.
+5. « Empiler le lien » l'ajoute à la pile et garde le sujet pour le suivant. « Empiler les éléments choisis » les ajoute dans l'ordre du texte, sans opération.
+
+Touche un mot déjà converti pour le placer ailleurs, l'empiler seul, le changer ou le retirer. Le texte et les choix restent sur l'appareil. Une date en chiffres se lit jour d'abord.
+
 Les boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.
 
 ### Les rappels
@@ -197,11 +215,11 @@ La description d'un objet personnel commence par ton texte et continue avec ses 
 
 | Panneau | Contenu |
 | --- | --- |
-| Recherche | Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
+| Recherche | Par le nom ou par proximité. Favoris, puis pile, navigation, ton graphe et Wikidata, du plus récent au plus ancien. Premier appui : détails ; second : sélection |
 | Sélection | Détails du nœud, puis ses liens entrants et sortants : « Mes liens » d'abord, dans un bloc à part, « Wikidata » ensuite. Le titre « Wikidata » ouvre la page de l'entité |
 | Pile | Les modifications en préparation, et toutes les opérations , en trois groupes : Ajouter, Opérations, Organiser |
 | Historique | Favoris, navigation, objets empilés et 30 dernières piles appliquées, avec un filtre ; la croix retire un élément de l'historique, sans toucher au graphe |
-| Vues | Au choix : calendrier de tes rendez-vous, journal de chaque jour, tout ce qui est connu d'une personne, ou table de tes triplets |
+| Vues | Au choix : calendrier de tes rendez-vous, journal de chaque jour, tout ce qui est connu d'une personne, table de tes triplets, ou pile à partir d'un texte |
 | Documentation | L'aide, dans l'application |
 | Réglages | Serveurs, langue, mode clair ou sombre, couleurs (six thèmes, propres à chaque appareil), cache, export, version et rafraîchissement de l'interface |
 

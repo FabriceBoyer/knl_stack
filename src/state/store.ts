@@ -1,3 +1,4 @@
+import type { Mark } from '../core/text'
 import { create } from 'zustand'
 import { WikidataCache } from '../core/cache'
 import {
@@ -43,6 +44,29 @@ interface Alert {
   text: string
 }
 
+/** An entity chosen outside the stack, with its text when it is new. */
+export interface Picked {
+  entity: EntityId
+  draft?: NodeText
+}
+export type Role = 's' | 'p' | 'o'
+/** The text being turned into a stack; it stays on this device. */
+interface Notes {
+  text: string
+  marks: Mark[]
+  link: Partial<Record<Role, Picked>>
+}
+const NOTES = 'knl-text'
+function loadNotes(): Notes {
+  const empty: Notes = { text: '', marks: [], link: {} }
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTES) ?? '{}') as Partial<Notes>
+    return typeof saved.text === 'string' && Array.isArray(saved.marks) ? { ...empty, ...saved } : empty
+  } catch {
+    return empty
+  }
+}
+
 interface State {
   settings: Settings
   status: 'connecting' | 'online' | 'offline'
@@ -69,6 +93,10 @@ interface State {
   toast: Toast | null
   alerts: Alert[]
   searchText: string
+  searchMode: 'text' | 'near'
+  /** Entities to search around. */
+  anchors: EntityId[]
+  notes: Notes
   /** Increases when the search field must take the focus. */
   searchFocus: number
 
@@ -105,6 +133,9 @@ export const useStore = create<State>()(() => ({
   toast: null,
   alerts: [],
   searchText: '',
+  searchMode: 'text',
+  anchors: [],
+  notes: loadNotes(),
   searchFocus: 0,
   trail: [],
   position: -1,
@@ -352,7 +383,14 @@ export function neighbour(offset: 1 | -1, from: PanelId = get().panel): PanelId 
 }
 export function focusSearch(text?: string) {
   show('search')
-  set((s) => ({ searchFocus: s.searchFocus + 1, searchText: text ?? s.searchText }))
+  set((s) => ({ searchFocus: s.searchFocus + 1, searchMode: 'text', searchText: text ?? s.searchText }))
+}
+
+export const setAnchors = (anchors: EntityId[]) => set({ anchors })
+/** Searches around one more entity. */
+export function searchNear(id: EntityId) {
+  set((s) => ({ searchMode: 'near', anchors: [...new Set([...s.anchors, id])] }))
+  show('search')
 }
 
 function recordVisit(id: EntityId) {
@@ -399,7 +437,7 @@ export function followHash() {
 
 /* ---------- Stack ---------- */
 export const isDraft = (id: EntityId) => draftOf(id) !== undefined
-function draftOf(id: EntityId): NodeText | undefined {
+export function draftOf(id: EntityId): NodeText | undefined {
   for (const i of get().items) if (i.kind === 'entity' && i.entity === id && i.draft) return i.draft
   return undefined
 }
@@ -462,6 +500,33 @@ export function pushItems(...added: StackItem[]) {
 export function pushEntity(id: EntityId) {
   pushItems({ id: newItemId(), kind: 'entity', entity: id, draft: draftOf(id) })
   notify(t('stack.pushed', currentLabel(id)), true)
+}
+/* From a text: the stack is prepared without leaving it. */
+export function saveNotes(patch: Partial<Notes>) {
+  const notes = { ...get().notes, ...patch }
+  set({ notes })
+  try {
+    localStorage.setItem(NOTES, JSON.stringify(notes))
+  } catch {
+    // Private browsing or a full storage: the text is only kept until the page closes.
+  }
+}
+const itemFor = ({ entity, draft }: Picked): StackItem => ({ id: newItemId(), kind: 'entity', entity, draft: draftOf(entity) ?? draft })
+export function pushAll(list: Picked[]) {
+  if (locked()) return
+  const items = list.map(itemFor)
+  rememberDrafts(items)
+  pushItems(...items)
+  notify(t('stack.pushed', list.map((p) => currentLabel(p.entity)).join(', ')), true)
+}
+/** Adds a whole link, and keeps its subject: the next one is often about it too. */
+export function pushLink(s: Picked, p: Picked, o: Picked) {
+  if (locked()) return
+  const items = [s, p, o].map(itemFor)
+  rememberDrafts(items)
+  pushItems(...items, { id: newItemId(), kind: 'op', op: 'addLink' })
+  saveNotes({ link: { s } })
+  notify(t('stack.pushed', [s, p, o].map((x) => currentLabel(x.entity)).join(' → ')), true)
 }
 export function pushStatement(statement: Statement) {
   pushItems({ id: newItemId(), kind: 'statement', statement })

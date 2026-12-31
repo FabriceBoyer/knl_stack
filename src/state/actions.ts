@@ -1,10 +1,10 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  CalendarArrowDown, Server, ScanText, Table2, UsersRound, type LucideIcon,
+  CalendarArrowDown, Server, ScanText, Table2, TextSelect, UsersRound, Waypoints, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
-import { isPersonal, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
+import { isPersonal, isProperty, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
 import { ME } from '../core/special'
 import type { OpName } from '../core/stack'
 import type { Key } from '../i18n'
@@ -12,7 +12,7 @@ import { exportCalendar } from './reminders'
 import { resolveTheme } from './settings'
 import {
   applyStack, applyTemplate, clearStack, currentSelection, exportGraph, focusSearch, isDraft, openSlots, pushEntity, pushHere, pushMe, pushNow, pushOp, pushToday, redo, refreshFromWikidata, refreshInterface,
-  rememberAction, removeItem, replaceItems, restoreLast, show, undo, updateSettings, useStore,
+  rememberAction, removeItem, replaceItems, restoreLast, searchNear, show, undo, updateSettings, useStore,
 } from './store'
 
 export type Category = 'view' | 'stackable' | 'stack' | 'template' | 'tool'
@@ -49,6 +49,8 @@ export const ACTIONS: Action[] = [
   { id: 'showPeople', label: 'action.showPeople', category: 'view', icon: UsersRound, run: () => show('views', { view: 'people', person: null }) },
   { id: 'showMe', label: 'action.showMe', category: 'view', icon: UserRound, run: () => show('views', { view: 'people', person: ME }) },
   { id: 'showTable', label: 'action.showTable', category: 'view', icon: Table2, run: () => show('views', { view: 'table' }) },
+  { id: 'showText', label: 'action.showText', category: 'view', icon: TextSelect, run: () => show('views', { view: 'text' }) },
+  { id: 'searchNear', label: 'action.searchNear', category: 'view', icon: Waypoints, run: () => { const id = currentSelection(); if (id && !isProperty(id)) searchNear(id); else { useStore.setState({ searchMode: 'near' }); show('search') } } },
   { id: 'showFavorites', label: 'action.showFavorites', category: 'view', icon: Star, run: () => show('history', { tab: 'favorites' }) },
   { id: 'showNavHistory', label: 'action.showNavHistory', category: 'view', icon: Clock, run: () => show('history', { tab: 'nav' }) },
   { id: 'showStackHistory', label: 'action.showStackHistory', category: 'view', icon: History, run: () => show('history', { tab: 'stack' }) },

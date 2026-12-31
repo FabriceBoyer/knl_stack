@@ -12,6 +12,8 @@ import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, o
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
+import { nearby } from '../src/core/near'
+import { hintsIn, moveMarks, nameForm, touchWord, valueIn, wordsOf } from '../src/core/text'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
 import { readPerson } from '../src/core/people'
 import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode, specialNode, timeNode } from '../src/core/special'
@@ -589,6 +591,65 @@ describe('reminders', () => {
     expect(flat).toContain('é\\nfin')
     expect(file.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)).toBe(true)
     expect([day(30, 13), day(31), new Date(2027, 1, 3)].map((now) => list.filter((a) => isUpcoming(a, now)).map((a) => a.node))).toEqual([['Na', 'Nb'], ['Nb'], []])
+  })
+})
+
+describe('from a text', () => {
+  const now = new Date(2026, 11, 31, 10)
+  const cut = (text: string) => wordsOf(text).map((w) => text.slice(w.start, w.end))
+  it('cuts into words', () => {
+    expect(cut('J’ai vu l\'équipe d’ACME, à 14:30 (84,60 €) aujourd’hui. a.b@c.fr')).toEqual(['J’', 'ai', 'vu', 'l\'', 'équipe', 'd’', 'ACME', 'à', '14:30', '84,60', '€', 'aujourd’hui', 'a.b@c.fr'])
+  })
+  it('reads values as people write them', () => {
+    const read = (x: string, lang: 'fr' | 'en' = 'fr') => valueIn(x, lang, now)?.id
+    expect(['31/12/2026', '1er janvier 2027', '5 mars', 'demain', 'Aujourd’hui', '14h30', '9 h', '84,60 €', '1 250 euros', 'moi'].map((x) => read(x)))
+      .toEqual(['Nd20261231', 'Nd20270101', 'Nd20260305', 'Nd20270101', 'Nd20261231', 'Nh1430', 'Nh0900', 'Na8460eur', 'Na125000eur', 'Nme'])
+    expect([read('March 5, 2027', 'en'), read('$1,250', 'en')]).toEqual(['Nd20270305', 'Na125000usd'])
+    expect(['12', 'mars', '45/13/2026', '3 pommes', '25h00', 'constructor'].map((x) => read(x))).toEqual(Array(6).fill(undefined))
+  })
+  it('finds the longest known names', () => {
+    const text = 'Claire Martin voit Claire le 5 mars.'
+    const names = new Map([[nameForm('Claire Martin'), ['Nc']], [nameForm('claire'), ['Nx']]])
+    expect(hintsIn(text, names, 'fr', now).map((h) => [text.slice(h.start, h.end), h.value?.id ?? h.ids[0]])).toEqual([['Claire Martin', 'Nc'], ['Claire', 'Nx'], ['5 mars', 'Nd20260305']])
+  })
+  it('extends, shortens and restarts the choice', () => {
+    const words = wordsOf('un deux trois quatre')
+    const [a, b, c, d] = words
+    const ab = touchWord(words, a, b)!
+    expect(ab).toEqual({ start: a.start, end: b.end })
+    expect(touchWord(words, ab, c)).toEqual({ start: a.start, end: c.end })
+    expect(touchWord(words, ab, b)).toEqual(a)
+    expect(touchWord(words, ab, a)).toEqual(b)
+    expect(touchWord(words, a, a)).toBeUndefined()
+    expect(touchWord(words, a, d)).toEqual(d)
+  })
+  it('keeps marks on their words while the text changes', () => {
+    const marks = [{ start: 0, end: 3 }, { start: 8, end: 12 }]
+    expect(moveMarks('Bob voit ACME', 'Bob revoit ACME', [marks[0], { start: 9, end: 13 }])).toEqual([marks[0], { start: 11, end: 15 }])
+    expect(moveMarks('Bob voit', 'Rob voit', [marks[0]])).toEqual([])
+  })
+})
+
+describe('search by proximity', () => {
+  it('ranks by shared links, and explains them', async () => {
+    await apply(draft('Nbob', 'Bob'), e('P108'), draft('Nacme', 'ACME'), op('addLink'), draft('Nalice', 'Alice'), e('P108'), e('Nacme'), op('addLink'))
+    await apply(e('Nbob'), e('P31'), e('Q5'), op('addLink'), e('Nalice'), e('P31'), e('Q5'), op('addLink'), draft('Nzoe', 'Zoé'), e('P31'), e('Q5'), op('addLink'))
+    await apply(e('Nbob'), e('P26'), draft('Neve', 'Eve'), op('addLink'), draft('Nmail', 'Mail'), op('addJustification'))
+    const links = await repo.links()
+    const both = nearby(['Nbob', 'Nalice'], links)
+    expect(both.map((x) => x.id)).toEqual(['Nacme', 'Q5', 'Nzoe', 'Neve', 'Nmail'])
+    expect(both[0].paths).toEqual([{ from: 'Nbob', p: 'P108' }, { from: 'Nalice', p: 'P108' }])
+    expect(both.find((x) => x.id === 'Nmail')!.paths).toEqual([{ from: 'Nbob', p: undefined }])
+    expect(nearby(['Nbob'], links).find((x) => x.id === 'Nalice')!.paths).toEqual([{ from: 'Nbob', via: 'Nacme' }])
+    expect(nearby(['Nbob'], links, 1).map((x) => x.id)).not.toContain('Nalice')
+    expect(nearby([], links)).toEqual([])
+    expect((await repo.labels()).find((x) => x.id === 'Nacme')?.label).toBe('ACME')
+  })
+  it('goes through dates without listing them', async () => {
+    const day = dateNode('2026-12-31')!
+    const on = (): StackItem => ({ id: `i${n++}`, kind: 'entity', entity: day.id, draft: day.text })
+    await apply(draft('Na1', 'A'), e('P585'), on(), op('addLink'), draft('Nb1', 'B'), e('P585'), on(), op('addLink'))
+    expect(nearby(['Na1'], await repo.links())).toMatchObject([{ id: 'Nb1', paths: [{ from: 'Na1', via: day.id }] }])
   })
 })
 

@@ -83,6 +83,20 @@ export class Repository {
     )
   }
 
+  /** Every personal link. */
+  links(): Promise<Statement[]> {
+    return this.statements('')
+  }
+
+  /** Every name in the graph, Wikidata entities already used included, but no date nor amount. */
+  async labels(): Promise<{ id: EntityId; label: string }[]> {
+    const rows = await this.select(`SELECT DISTINCT ?e ?label WHERE { ?e a ?type ; rdfs:label ?label . FILTER NOT EXISTS { ?e rdf:value ?v } }`)
+    return rows.flatMap((r) => {
+      const id = idOf(r.e!.value)
+      return id ? [{ id, label: r.label!.value }] : []
+    })
+  }
+
   /** Every personal link that uses one of the entities, at either end or as a justification. */
   statementsUsing(ids: EntityId[]): Promise<Statement[]> {
     if (!ids.length) return Promise.resolve([])

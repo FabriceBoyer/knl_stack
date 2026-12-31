@@ -411,8 +411,8 @@ label.check span { display: grid; }
 
 /* ---------- Table ---------- */
 /* Four views on a phone: their names say enough. */
-@container (max-width: 480px) { .view-tabs { gap: 2px; padding-inline: 10px; } .view-tabs button { padding: 0 10px; } .view-tabs svg { display: none; } }
-@container (max-width: 385px) { .view-tabs { gap: 0; padding-inline: 6px; } .view-tabs button { padding: 0 8px; font-size: 0.93rem; } }
+@container (max-width: 480px) { .view-tabs { gap: 2px; padding-inline: 10px; } .view-tabs button { padding: 0 8px; font-size: 0.93rem; } .view-tabs svg { display: none; } }
+@container (max-width: 385px) { .view-tabs { gap: 0; padding-inline: 6px; } .view-tabs button { padding: 0 6px; font-size: 0.85rem; } }
 .table-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .table-tools select { min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; font-size: 0.875rem; text-overflow: ellipsis; }
 .table-tools select[data-on] { border-color: var(--view); color: var(--view); font-weight: 600; }
@@ -481,3 +481,35 @@ label.check span { display: grid; }
 .by-copy li { position: relative; display: grid; gap: 8px; padding-left: 36px; counter-increment: step; }
 .by-copy li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--view); color: var(--bg); font-size: 0.8rem; font-weight: 700; }
 .by-copy textarea { min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; resize: vertical; }
+
+/* ---------- From a text to a stack ---------- */
+.text-edit { display: flex; }
+.text-edit textarea { flex: 1; width: 100%; min-height: 160px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; resize: none; }
+.text-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.text-words { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 2.4; font-size: 1.05rem; margin-bottom: 12px; }
+.text-words .word { white-space: nowrap; }
+.text-words button { padding: 6px 1px; border-radius: 8px; font: inherit; line-height: 1.45; text-align: left; white-space: pre-wrap; }
+.text-words [data-hint] { text-decoration: underline dotted var(--view); text-underline-offset: 5px; }
+.text-words [data-kind] { --tone: var(--view); padding-inline: 7px; font-weight: 600; background: color-mix(in srgb, var(--tone) 18%, var(--surface)); }
+.text-words [data-kind='property'] { --tone: var(--link); }
+.text-words [aria-pressed='true'] { background: var(--view); color: var(--bg); text-decoration: none; }
+.text-words [data-kind='property'][aria-pressed='true'] { background: var(--link); }
+.link-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.link-part { --tone: var(--view); position: relative; min-width: 0; display: flex; align-items: center; border: 1px dashed var(--line); border-radius: 12px; }
+.link-part[data-role='p'] { --tone: var(--link); }
+.link-part[data-filled] { border: 1px solid transparent; background: color-mix(in srgb, var(--tone) 16%, var(--surface)); }
+.link-part > button:first-child { flex: 1; min-width: 0; min-height: 56px; padding: 6px 10px; display: grid; align-content: center; text-align: left; }
+.link-part > button:first-child span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.85rem; line-height: 1.2; overflow-wrap: anywhere; }
+.link-part[data-filled] > button:first-child span { font-weight: 600; }
+.link-part .icon-button { position: absolute; top: 0; right: 0; width: 36px; height: 32px; color: var(--muted); }
+.link-part .icon-button svg { width: 16px; height: 16px; }
+.finder-top { display: flex; align-items: center; gap: 4px; }
+.finder-top .search-field { flex: 1; min-width: 0; }
+.finder-results { max-height: 32dvh; overflow-y: auto; overscroll-behavior: contain; }
+.finder-results .row-main > svg { margin-left: auto; color: var(--muted); }
+.finder-results .create > svg { margin-left: 0; color: inherit; }
+.finder-results .hint { padding-inline: 12px; }
+
+/* ---------- Search by proximity ---------- */
+.search-mode { padding: 0 16px 10px; }
+.chip[data-anchor] { max-width: 100%; background: color-mix(in srgb, var(--view) 16%, var(--surface)); font-weight: 600; }

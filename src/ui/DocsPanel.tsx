@@ -24,6 +24,10 @@ const French = () => (
     <Example lines={[['op', 'Ajouter une justification'], ['entity', 'E-mail du 12 mars'], ['op', 'Ajouter un lien'], ['entity', 'ACME'], ['property', 'employeur'], ['entity', 'Alice']]} />
     <h3>Partir d’un modèle</h3>
     <p>Un modèle prépare une pile dont il reste à compléter quelques champs : rendez-vous, note de journal, dette, emprunt, idée, activité… Un champ facultatif laissé vide est simplement ignoré. Le modèle s’ajoute seulement à la pile : c’est toi qui l’appliques ensuite. « Enregistrer la pile comme modèle » garde ta propre pile, en choisissant ce qui sera demandé à chaque fois.</p>
+    <h3>Partir d’un texte</h3>
+    <p>La vue « Texte » transforme un message, une note ou un article en pile. Colle-le, touche un mot, étends le choix au mot voisin si besoin, puis choisis l’entité ou la relation trouvée, ou crée-la. Les noms connus, dates, heures et montants sont soulignés : un seul appui les prend en entier. Chaque choix remplit le lien en bas, sujet, propriété, objet ; « Empiler le lien » l’ajoute à la pile et garde le sujet pour le suivant.</p>
+    <h3>Chercher par proximité</h3>
+    <p>Dans la recherche, « Par proximité » trouve des entités sans connaître leur nom, à partir de celles que tu donnes. Les plus liées à toutes viennent en premier, avec la raison : un lien direct, ou un détour par une autre entité. « Chercher autour », sur une ligne dépliée, ajoute une entité de départ.</p>
     <h3>Importer un document</h3>
     <p>« Importer un document » lit une facture, une ordonnance ou une autre pièce, en PDF ou en photo. Fais-la lire par l’appli Claude, sans clé : copie la demande préparée, colle-la dans une conversation, puis rapporte la réponse. Tu obtiens une fiche et ce qui en découle : paiement, rendez-vous, traitement. Décoche ce qui est inutile, corrige les champs, puis applique la pile. Le fichier d’origine va dans ton ownCloud, et le document justifie chaque lien. Saisis d’abord ton accès à ownCloud dans les Réglages, rubrique « Import de documents » : il reste sur cet appareil. Avec une clé API Claude, facultative et payante, la lecture se fait sans copier-coller.</p>
     <h3>Réutiliser une pile</h3>
@@ -67,6 +71,10 @@ const English = () => (
     <Example lines={[['op', 'Add justification'], ['entity', 'Email of March 12'], ['op', 'Add link'], ['entity', 'ACME'], ['property', 'employer'], ['entity', 'Alice']]} />
     <h3>Start from a template</h3>
     <p>A template prepares a stack with a few fields left to fill in: appointment, journal entry, debt, borrowing, idea, activity… An optional field left empty is simply skipped. The template is only added to the stack: you apply it yourself afterwards. “Save stack as template” keeps your own stack, and lets you choose what is asked each time.</p>
+    <h3>Start from a text</h3>
+    <p>The “Text” view turns a message, a note or an article into a stack. Paste it, tap a word, extend the choice to the next word if needed, then pick the entity or relation found, or create it. Known names, dates, times and amounts are underlined: one tap takes them whole. Each choice fills the link at the bottom, subject, property, object; “Add link to stack” adds it and keeps the subject for the next one.</p>
+    <h3>Search by proximity</h3>
+    <p>In the search, “By proximity” finds entities without knowing their name, from the ones you give. Those linked to the most of them come first, with the reason: a direct link, or a detour through another entity. “Search around”, on an unfolded row, adds a starting entity.</p>
     <h3>Import a document</h3>
     <p>“Import a document” reads an invoice, a prescription or another paper, as a PDF or a photo. Have the Claude app read it, without a key: copy the prepared request, paste it into a conversation, then bring the answer back. You get an entry for it and for what comes from it: payment, appointment, treatment. Untick what you do not need, correct the fields, then apply the stack. The original file goes to your ownCloud, and the document justifies every link. First enter your ownCloud access in the settings, under “Document import”: it stays on this device. With a Claude API key, optional and paid, reading needs no copy and paste.</p>
     <h3>Use a stack again</h3>

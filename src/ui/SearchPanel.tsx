@@ -4,9 +4,20 @@ import type { Key } from '../i18n'
 import { useStore } from '../state/store'
 import { EntityList } from './Entity'
 import { arrowNavigation, useT } from './hooks'
+import { NearSearch } from './NearSearch'
 import { useSearch, type Kind } from './useSearch'
 
 export function SearchPanel() {
+  const mode = useStore((s) => s.searchMode)
+  return (
+    <>
+      <div className="search-mode"><Segments value={mode} onChange={(searchMode) => useStore.setState({ searchMode })} options={[['text', 'search.byText'], ['near', 'search.byNear']]} /></div>
+      {mode === 'near' ? <NearSearch /> : <TextSearch />}
+    </>
+  )
+}
+
+function TextSearch() {
   const t = useT()
   const input = useRef<HTMLInputElement>(null)
   const text = useStore((s) => s.searchText)

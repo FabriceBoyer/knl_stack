@@ -1,7 +1,7 @@
-import { ChevronUp, ExternalLink, Link2, ListPlus, Star, Target, X } from 'lucide-react'
+import { ChevronUp, ExternalLink, Link2, ListPlus, Star, Target, Waypoints, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { isPersonal, isProperty, type Claim, type EntityId, type LinkRow } from '../core/model'
-import { isDraft, loadEntity, pushEntity, pushStatement, select, toggleFavorite, useStore } from '../state/store'
+import { isDraft, loadEntity, pushEntity, pushStatement, searchNear, select, toggleFavorite, useStore } from '../state/store'
 import { imageUrl, readableFacts } from './facts'
 import { useLabel, useLang, useLoad, useT, useTexts } from './hooks'
 
@@ -81,12 +81,14 @@ interface RowProps {
   onToggle: (open: boolean) => void
   /** Set when the row stands for a link rather than for the node alone. */
   link?: LinkRow
+  /** Says why the row is here. */
+  note?: ReactNode
   /** Adds a button that takes the row out of its list. */
   onRemove?: (id: EntityId) => void
 }
 
 /** First press unfolds the details, second press selects. */
-export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
+export function EntityRow({ id, open, onToggle, link, note, onRemove }: RowProps) {
   const t = useT()
   // The link is shown above the name already.
   const { label, description } = useTexts(id, link?.s === id ? [link.p] : undefined)
@@ -98,6 +100,7 @@ export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
         <span className="row-text">
           {link ? <span className="row-property"><Label id={link.p} /></span>
             : isProperty(id) && !open && <span className="row-property">{t('entity.property')}</span>}
+          {note}
           <span className="row-label">{label}</span>
           {!open && description && <span className="row-description">{description}</span>}
           {open && <span className="row-id">{isDraft(id) ? t('entity.draft') : isPersonal(id) ? t('entity.personal') : id}{isProperty(id) && ` · ${t('entity.property')}`}</span>}
@@ -118,6 +121,7 @@ export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
               <button className="icon-button" data-tone="link" aria-label={t('entity.pushLink')} title={t('entity.pushLink')} onClick={() => pushStatement(link.statement!)}><Link2 /></button>
             )}
             <FavoriteButton id={id} />
+            {!isProperty(id) && <button className="icon-button" data-tone="view" aria-label={t('near.around')} title={t('near.around')} onClick={() => searchNear(id)}><Waypoints /></button>}
             <button className="icon-button" aria-label={t('entity.collapse')} title={t('entity.collapse')} onClick={() => onToggle(false)}><ChevronUp /></button>
           </div>
         </div>
@@ -128,7 +132,7 @@ export function EntityRow({ id, open, onToggle, link, onRemove }: RowProps) {
 
 const PAGE = 30
 /** A list where one entity at most is unfolded; `more` follows once every row is shown. */
-export function EntityList({ rows, label, onRemove, page = PAGE, more }: { rows: { key: string; id: EntityId; link?: LinkRow }[]; label: string; onRemove?: (id: EntityId) => void; page?: number; more?: ReactNode }) {
+export function EntityList({ rows, label, onRemove, page = PAGE, more }: { rows: { key: string; id: EntityId; link?: LinkRow; note?: ReactNode }[]; label: string; onRemove?: (id: EntityId) => void; page?: number; more?: ReactNode }) {
   const t = useT()
   const [open, setOpen] = useState<string | null>(null)
   const [limit, setLimit] = useState(page)
@@ -136,7 +140,7 @@ export function EntityList({ rows, label, onRemove, page = PAGE, more }: { rows:
     <>
       <ul className="rows" aria-label={label}>
         {rows.slice(0, limit).map((r) => (
-          <EntityRow key={r.key} id={r.id} link={r.link} onRemove={onRemove} open={open === r.key} onToggle={(o) => setOpen(o ? r.key : null)} />
+          <EntityRow key={r.key} id={r.id} link={r.link} note={r.note} onRemove={onRemove} open={open === r.key} onToggle={(o) => setOpen(o ? r.key : null)} />
         ))}
       </ul>
       {rows.length <= limit ? more : (
