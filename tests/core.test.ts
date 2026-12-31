@@ -7,14 +7,14 @@ import { buildChanges, checkStack } from '../src/core/plan'
 import { invert, literal, toUpdate } from '../src/core/rdf'
 import { Repository } from '../src/core/repository'
 import { normalizeServerUrl, type Row, type SparqlClient, type Term } from '../src/core/sparql'
-import { expectsOperation, expectsProperty, parseStack, type OpName, type StackItem } from '../src/core/stack'
+import { expectsOperation, expectsProperty, parseStack, type NodeText, type OpName, type StackItem } from '../src/core/stack'
 import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, occurrences, onDay, readAppointments, DATE_LINKS, dueReminders, readJournal, splitDates, type DatedLink } from '../src/core/calendar'
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
 import { readPerson } from '../src/core/people'
-import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode } from '../src/core/special'
+import { amountNode, dateNode, dateTimeNode, durationMinutes, placeNode, REMINDERS, reminderNode, specialNode, timeNode } from '../src/core/special'
 import { BUILT_IN, fillSlot, instantiate, renew, repeatSlot, slotFor, slotOf, toTemplateItems } from '../src/core/templates'
 import { formatTime, parseEntity, parseLinkers, politeFetch, CachedWikidata, linkersQuery, type WikidataSource } from '../src/core/wikidata'
 
@@ -589,6 +589,47 @@ describe('reminders', () => {
     expect(flat).toContain('é\\nfin')
     expect(file.split('\r\n').every((x) => new TextEncoder().encode(x).length <= 75)).toBe(true)
     expect([day(30, 13), day(31), new Date(2027, 1, 3)].map((now) => list.filter((a) => isUpcoming(a, now)).map((a) => a.node))).toEqual([['Na', 'Nb'], ['Nb'], []])
+  })
+})
+
+describe('isolated nodes', () => {
+  const special = (x: { id: string; text: NodeText }): StackItem => ({ id: `i${n++}`, kind: 'entity', entity: x.id, draft: x.text })
+  const day = dateNode('2026-12-31')!, other = dateNode('2026-12-30')!, fee = amountNode('25', 'EUR')!
+  beforeEach(async () => {
+    await apply(draft('Nrdv', 'RDV'), e('P710'), draft('Ndoc', 'Médecin'), op('addLink'), draft('Nmail', 'Mail'), op('addJustification'))
+    await apply(e('Nrdv'), e('P585'), special(day), op('addLink'), e('Nrdv'), draft('Ramount', 'montant'), special(fee), op('addLink'))
+    await apply(e('Nrdv'), e('P276'), draft('Nplace', 'Cabinet'), op('addLink'), e('Nrdv'), e('P50'), draft('Nme', 'Moi'), op('addLink'))
+    await apply(draft('Nnote', 'Note'), e('P585'), e(day.id), op('addLink'), e('Nnote'), e('P1'), e('Q1'), op('addLink'), e('Nplace'), op('addJustification'))
+  })
+  it('announces what a deletion leaves alone, and clears unused values', async () => {
+    const check = await checkStack([e('Nrdv'), op('deleteNode')], repo, wikidata)
+    // The day and the place are used by the note; "me" always stays.
+    expect(check.isolated.sort()).toEqual(['Ndoc', 'Nmail'])
+    expect(check.cleared).toEqual([fee.id])
+    const before = client.dump()
+    const changes = await apply(e('Nrdv'), op('deleteNode'), e('Ndoc'), op('deleteNode'))
+    const ids = async () => (await repo.table()).isolated.map((r) => r.s)
+    expect(await ids()).toEqual(['Nmail'])
+    expect(await repo.summaries([fee.id])).toEqual([])
+    await client.update(toUpdate(invert(changes)))
+    expect(client.dump()).toEqual(before)
+  })
+  it('follows the rest of the stack', async () => {
+    const all = await checkStack([e('Nrdv'), op('deleteNode'), e('Nnote'), op('deleteNode')], repo, wikidata)
+    expect(all.isolated.sort()).toEqual(['Ndoc', 'Nmail', 'Nplace'])
+    expect(all.cleared.sort()).toEqual([day.id, fee.id].sort())
+    const used = await checkStack([e('Nrdv'), op('deleteNode'), e('Ndoc'), e('Ramount'), e(fee.id), op('addLink')], repo, wikidata)
+    expect([used.isolated, used.cleared]).toEqual([['Nmail'], []])
+    await apply(e(fee.id), op('addFavorite'))
+    expect((await checkStack([e('Nrdv'), op('deleteNode')], repo, wikidata)).cleared).toEqual([])
+  })
+  it('writes a cleared value again when it is needed', async () => {
+    await apply(e('Nrdv'), op('deleteNode'))
+    await apply(e('Nnote'), e('Ramount'), e(fee.id), op('addLink'), e('Nnote'), e('P1'), e(other.id), op('addLink'))
+    expect((await repo.summaries([fee.id, other.id])).map((s) => s.labels.fr).sort()).toEqual([fee.text.label, other.text.label].sort())
+    for (const x of [day, fee, timeNode('09:05')!, dateTimeNode('2026-12-31T08:30')!, reminderNode(60), amountNode('0,5', 'CHF')!]) expect(specialNode(x.id)).toEqual(x)
+    expect(specialNode('Nd20261399')).toBeUndefined()
+    expect(specialNode('Nabc')).toBeUndefined()
   })
 })
 

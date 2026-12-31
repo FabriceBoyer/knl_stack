@@ -68,7 +68,8 @@ Alice                       ← 1  sujet
 - Appui long puis glisser pour réordonner (poignée et flèches au clavier).
 - « Créer et empiler » prépare un nœud ou une propriété à toi ; il n'est créé qu'à l'application.
 - Pour justifier ou supprimer un lien existant, déplie-le dans la sélection et empile le lien entier.
-- « Supprimer un nœud » supprime aussi ses liens et les justifications qui le citent.
+- « Supprimer un nœud » supprime aussi ses liens et les justifications qui le citent. Les dates, heures, montants et délais qui ne servent plus à rien partent avec lui, sauf s'ils sont en favori ; l'aperçu les cite, et ils sont recréés si un modèle ou une ancienne pile en a besoin.
+- L'aperçu montre aussi les autres nœuds qui resteraient sans aucun lien. Touche ceux à supprimer aussi ; les autres restent dans le graphe.
 
 Les liens Wikidata sont en lecture seule, mais tu peux attacher tes propres liens à toute entité Wikidata.
 
@@ -175,6 +176,7 @@ La vue **Table** montre uniquement ce que tu as ajouté au graphe, un triplet pa
 
 - Filtre par texte (nom ou identifiant, sans accent ni majuscule nécessaires) et par propriété, et trie par sujet, propriété, objet ou date d'ajout. Dates et montants se trient par valeur. Les cellules identiques de la colonne triée sont regroupées.
 - Touche une cellule pour ouvrir le nœud, filtrer sur cette valeur, ou empiler le nœud ou le lien entier.
+- « Nœuds isolés » ne garde que les nœuds sans aucun lien, ni comme justification. « Supprimer » met leur suppression dans la pile, à vérifier avant d'appliquer.
 - « Exporter en CSV » enregistre les lignes filtrées, avec noms et identifiants.
 
 Les boutons de création préparent une pile, comme les modèles : l'élément apparaît une fois la pile appliquée.

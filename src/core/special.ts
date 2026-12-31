@@ -101,3 +101,19 @@ export function durationMinutes(value: string | undefined): number | undefined {
   const m = value?.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:[\d.]+S)?)?$/)
   return m ? Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : undefined
 }
+
+/** The special node behind an id, so that a value cleaned up earlier can be written again. */
+export function specialNode(id: EntityId): SpecialNode | undefined {
+  const digits = id.slice(2)
+  const day = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
+  const time = (at: number) => `${digits.slice(at, at + 2)}:${digits.slice(at + 2, at + 4)}`
+  const amount = id.match(/^Na(\d+)(\d\d)([a-z]{3})$/)
+  const currency = amount?.[3].toUpperCase() as Currency
+  const node = id === ME ? me()
+    : /^Nd\d{8}$/.test(id) ? dateNode(day)
+      : /^Nh\d{4}$/.test(id) ? timeNode(time(0))
+        : /^Nt\d{12}$/.test(id) ? dateTimeNode(`${day}T${time(8)}`)
+          : /^Nr\d{1,6}$/.test(id) ? reminderNode(Number(digits))
+            : amount && currency in CURRENCIES ? amountNode(`${amount[1]}.${amount[2]}`, currency) : undefined
+  return node?.id === id ? node : undefined
+}

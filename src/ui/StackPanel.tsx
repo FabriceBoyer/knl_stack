@@ -2,13 +2,13 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, us
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, LayoutTemplate, ListChecks, ScanText, SquareDashed, X } from 'lucide-react'
+import { GripVertical, LayoutTemplate, ListChecks, ScanText, SquareDashed, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
-import { isProperty, pickText } from '../core/model'
+import { isProperty, pickText, type EntityId } from '../core/model'
 import { entitiesOf, expectsOperation, type StackError, type StackItem, type Step } from '../core/stack'
 import type { Key } from '../i18n'
 import { action, isEnabled } from '../state/actions'
-import { openSlots, removeItem, replaceItems, useStore } from '../state/store'
+import { deleteNodes, openSlots, removeItem, replaceItems, useStore } from '../state/store'
 import { EntityDetails, Justifications, Mark } from './Entity'
 import { arrowNavigation, useLabels, useLang, useT, useTexts } from './hooks'
 import { Segments } from './SearchPanel'
@@ -26,6 +26,27 @@ function StepText({ step }: { step: Step }) {
   const t = useT()
   const labels = useLabels(entitiesOf(step))
   return <li>{t(`step.${step.type}`, ...labels, ...(step.type === 'editNode' ? [step.text.label] : []))}</li>
+}
+
+/** Dates and amounts that go with the deleted nodes. */
+function ClearedText({ ids }: { ids: EntityId[] }) {
+  const t = useT()
+  return <li>{t('stack.unused', useLabels(ids).join(', '))}</li>
+}
+
+/** Nodes that would stay without any link: one touch deletes them too. */
+function IsolatedNodes({ ids }: { ids: EntityId[] }) {
+  const t = useT()
+  const labels = useLabels(ids)
+  return (
+    <div className="notice isolated" role="group" aria-label={t('stack.isolated')}>
+      <p>{t('stack.isolated')}</p>
+      <div className="chips">
+        {ids.map((id, i) => <button key={id} className="chip" aria-label={t('stack.deleteToo', labels[i])} onClick={() => deleteNodes([id])}><Trash2 aria-hidden /><span className="clip">{labels[i]}</span></button>)}
+        {ids.length > 1 && <button className="chip" onClick={() => deleteNodes(ids)}><Trash2 aria-hidden />{t('stack.deleteAllToo')}</button>}
+      </div>
+    </div>
+  )
 }
 
 function SlotTitle({ item }: { item: StackItem & { kind: 'slot' } }) {
@@ -217,9 +238,10 @@ export function StackPanel() {
             {error ? <ErrorText error={error} />
               : checkError ? t('stack.checkFailed', checkError)
               : busy ? t(busy === 'applying' ? 'stack.applying' : 'stack.checking')
-              : check && <><strong>{t('stack.ready')}</strong><ul>{check.steps.map((s, i) => <StepText key={i} step={s} />)}</ul></>}
+              : check && <><strong>{t('stack.ready')}</strong><ul>{check.steps.map((s, i) => <StepText key={i} step={s} />)}{check.cleared.length > 0 && <ClearedText ids={check.cleared} />}</ul></>}
           </div>
         )}
+        {!problem && !!check?.isolated.length && <IsolatedNodes ids={check.isolated} />}
         {slots > 0 && (
           <button className="button" data-tone="template" onClick={() => openSlots()}><ListChecks />{t('slots.fillCount', slots)}</button>
         )}

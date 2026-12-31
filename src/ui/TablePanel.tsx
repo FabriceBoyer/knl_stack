@@ -1,16 +1,16 @@
-import { ArrowDown, ArrowUp, FileDown, Funnel, Link2, ListPlus, Target, X, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, FileDown, Funnel, Link2, ListPlus, Target, Trash2, Unlink, X, type LucideIcon } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { isEntityId, pickText } from '../core/model'
 import { queryTable, runs, toCsv, type Column, type GraphTable, type SortKey, type TableRow } from '../core/table'
 import type { Key } from '../i18n'
-import { download, pushEntity, pushStatement, repository, select } from '../state/store'
+import { deleteNodes, download, pushEntity, pushStatement, repository, select } from '../state/store'
 import { Mark } from './Entity'
 import { useDebounced, useFormat, useLabels, useLang, usePersonal, useT } from './hooks'
 import { SearchField } from './SearchPanel'
 
 const PAGE = 100
 const COLUMNS: Column[] = ['s', 'p', 'o']
-const EMPTY: GraphTable = { rows: [], names: new Map(), values: new Map() }
+const EMPTY: GraphTable = { rows: [], isolated: [], names: new Map(), values: new Map() }
 
 interface Cell {
   row: TableRow
@@ -24,7 +24,9 @@ export function TablePanel() {
   const lang = useLang()
   const f = useFormat()
   const loaded = usePersonal('views', () => repository().table())
-  const table = loaded.data ?? EMPTY
+  const all = loaded.data ?? EMPTY
+  const [alone, setAlone] = useState(false)
+  const table = useMemo(() => (alone ? { ...all, rows: all.isolated } : all), [all, alone])
   const [text, setText] = useState('')
   const [filters, setFilters] = useState<Partial<Record<Column, string>>>({})
   const [sort, setSort] = useState<SortKey>('s')
@@ -94,8 +96,15 @@ export function TablePanel() {
             {([...COLUMNS, 'added'] as SortKey[]).map((s) => <option key={s} value={s}>{t('table.sortBy', t(`table.${s}`).toLowerCase())}</option>)}
           </select>
         </div>
-        {active.length > 0 && (
+        {(active.length > 0 || alone || all.isolated.length > 0) && (
           <div className="chips">
+            {(alone || all.isolated.length > 0) && (
+              <button className="chip" aria-pressed={alone} onClick={() => {
+                setAlone(!alone)
+                setFilters({})
+                restart()
+              }}><Unlink aria-hidden />{t('table.isolated', all.isolated.length)}</button>
+            )}
             {active.map((c) => (
               <button key={c} className="chip" aria-label={t('table.unfilter', nameOf(filters[c]!))} onClick={() => filter(c, undefined)}>
                 <span className="clip">{t(`table.${c}`)} : {nameOf(filters[c]!)}</span><X aria-hidden />
@@ -138,12 +147,13 @@ export function TablePanel() {
           </table>
         )}
         {rows.length > limit && <button className="button" onClick={() => setLimit(limit + 2 * PAGE)}>{t('selection.more')} ({rows.length - limit})</button>}
-        {!rows.length && !loaded.error && <p className="muted hint">{t(!loaded.data ? 'entity.loading' : narrowed ? 'table.noMatch' : 'table.none')}</p>}
+        {!rows.length && !loaded.error && <p className="muted hint">{t(!loaded.data ? 'entity.loading' : narrowed ? 'table.noMatch' : alone ? 'table.noIsolated' : 'table.none')}</p>}
       </div>
-      {cell ? <CellActions cell={cell} name={nameOf(cell.row[cell.column])} onFilter={() => filter(cell.column, cell.row[cell.column])} onClose={() => setCell(null)} /> : (
+      {cell ? <CellActions cell={cell} alone={alone} name={nameOf(cell.row[cell.column])} onFilter={() => filter(cell.column, cell.row[cell.column])} onClose={() => setCell(null)} /> : (
         <div className="panel-foot table-foot">
-          <span className="muted" role="status">{narrowed ? t('table.countOf', rows.length, table.rows.length) : t('table.count', rows.length)}</span>
-          <button className="button" data-tone="tool" disabled={!rows.length} onClick={exportCsv}><FileDown />{t('table.export')}</button>
+          <span className="muted" role="status">{alone ? t('table.countAlone', rows.length) : narrowed ? t('table.countOf', rows.length, table.rows.length) : t('table.count', rows.length)}</span>
+          {alone ? <button className="button" data-tone="stackable" disabled={!rows.length} onClick={() => deleteNodes(rows.map((r) => r.s))}><Trash2 />{t('table.deleteAll', rows.length)}</button>
+            : <button className="button" data-tone="tool" disabled={!rows.length} onClick={exportCsv}><FileDown />{t('table.export')}</button>}
         </div>
       )}
     </>
@@ -151,7 +161,7 @@ export function TablePanel() {
 }
 
 /** What can be done with the cell that was touched, within reach of the thumb. */
-function CellActions({ cell: { row, column, many }, name, onFilter, onClose }: { cell: Cell; name: string; onFilter: () => void; onClose: () => void }) {
+function CellActions({ cell: { row, column, many }, alone, name, onFilter, onClose }: { cell: Cell; alone: boolean; name: string; onFilter: () => void; onClose: () => void }) {
   const t = useT()
   const value = row[column]
   const entity = isEntityId(value) && (column !== 'o' || !!row.statement)
@@ -168,7 +178,10 @@ function CellActions({ cell: { row, column, many }, name, onFilter, onClose }: {
         {tile(Target, 'view', 'table.open', () => select(value), entity)}
         {tile(Funnel, 'view', 'table.filter', onFilter)}
         {tile(ListPlus, 'stack', 'entity.push', () => pushEntity(value), entity)}
-        {tile(Link2, 'link', 'table.pushLink', () => pushStatement(row.statement!), !!row.statement && !many)}
+        {alone ? tile(Trash2, 'stackable', 'short.deleteNode', () => {
+          onClose()
+          deleteNodes([row.s])
+        }) : tile(Link2, 'link', 'table.pushLink', () => pushStatement(row.statement!), !!row.statement && !many)}
       </div>
     </div>
   )

@@ -60,6 +60,8 @@ const fr = {
   // Stack
   'stack.empty': 'La pile est vide',
   'stack.emptyHint': 'Empile sujet, propriété et objet, puis l’opération « Lier ». Rien n’est écrit avant « Appliquer ».',
+  'stack.isolated': 'Restera sans aucun lien. Touche ce qu’il faut supprimer aussi :', 'stack.deleteToo': 'Supprimer aussi {0}', 'stack.deleteAllToo': 'Tout supprimer',
+  'stack.unused': 'Supprimer ce qui ne sert plus : {0}',
   'stack.ready': 'Prêt à appliquer', 'stack.checking': 'Vérification…', 'stack.applying': 'Écriture…',
   'stack.drag': 'Déplacer', 'stack.remove': 'Retirer de la pile', 'stack.applied': 'Pile appliquée',
   'stack.cleared': 'Pile vidée', 'stack.pushed': '{0} empilé', 'stack.undone': 'Annulé', 'stack.failed': 'Échec : {0}',
@@ -189,6 +191,7 @@ const fr = {
   'table.search': 'Filtrer les triplets', 'table.allProperties': 'Toutes les propriétés', 'table.sort': 'Trier', 'table.sortBy': 'Trier par {0}',
   'table.unfilter': 'Retirer le filtre : {0}', 'table.failed': 'Table indisponible : {0}', 'table.noMatch': 'Aucun triplet ne correspond.',
   'table.none': 'Ton graphe est vide. Les liens que tu appliques apparaîtront ici.', 'table.count': 'Triplets : {0}', 'table.countOf': 'Triplets : {0} sur {1}',
+  'table.isolated': 'Nœuds isolés ({0})', 'table.countAlone': 'Nœuds isolés : {0}', 'table.noIsolated': 'Aucun nœud isolé.', 'table.deleteAll': 'Supprimer ({0})',
   'table.export': 'Exporter en CSV', 'table.open': 'Ouvrir', 'table.filter': 'Filtrer', 'table.pushLink': 'Lien', 'table.close': 'Fermer',
   // Reminders and deduced descriptions
   'form.auto': 'Auto-description', 'form.autoHint': 'Complète la description avec les liens de l’objet, toujours à jour',
@@ -255,6 +258,8 @@ const en: Record<Key, string> = {
   'history.empty.stack': 'Nodes you add to the stack will appear here.',
   'stack.empty': 'The stack is empty',
   'stack.emptyHint': 'Add subject, property and object, then the “Link” operation. Nothing is written before “Apply”.',
+  'stack.isolated': 'Will have no link left. Touch what to delete too:', 'stack.deleteToo': 'Also delete {0}', 'stack.deleteAllToo': 'Delete all',
+  'stack.unused': 'Delete what is no longer used: {0}',
   'stack.ready': 'Ready to apply', 'stack.checking': 'Checking…', 'stack.applying': 'Writing…',
   'stack.drag': 'Move', 'stack.remove': 'Remove from stack', 'stack.applied': 'Stack applied',
   'stack.cleared': 'Stack cleared', 'stack.pushed': '{0} added to stack', 'stack.undone': 'Undone', 'stack.failed': 'Failed: {0}',
@@ -370,6 +375,7 @@ const en: Record<Key, string> = {
   'table.search': 'Filter triples', 'table.allProperties': 'All properties', 'table.sort': 'Sort', 'table.sortBy': 'Sort by {0}',
   'table.unfilter': 'Remove the filter: {0}', 'table.failed': 'Table unavailable: {0}', 'table.noMatch': 'No triple matches.',
   'table.none': 'Your graph is empty. Links you apply will appear here.', 'table.count': 'Triples: {0}', 'table.countOf': 'Triples: {0} of {1}',
+  'table.isolated': 'Isolated nodes ({0})', 'table.countAlone': 'Isolated nodes: {0}', 'table.noIsolated': 'No isolated node.', 'table.deleteAll': 'Delete ({0})',
   'table.export': 'Export as CSV', 'table.open': 'Open', 'table.filter': 'Filter', 'table.pushLink': 'Link', 'table.close': 'Close',
   'form.auto': 'Auto-description', 'form.autoHint': 'Completes the description with the links of the object, always up to date',
   'reminders.title': 'Reminders', 'reminders.none': 'None', 'reminders.has': 'With a reminder', 'reminders.dismiss': 'Close the reminder: {0}',

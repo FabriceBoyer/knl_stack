@@ -1,4 +1,5 @@
-import { fold, pickText, type EntityId, type Lang, type Statement, type Texts } from './model'
+import { fold, isProperty, pickText, type EntityId, type Lang, type Statement, type Texts } from './model'
+import { ME } from './special'
 import { VOCABULARY } from './templates'
 
 export type Column = 's' | 'p' | 'o'
@@ -18,6 +19,8 @@ export interface TableRow {
 }
 export interface GraphTable {
   rows: TableRow[]
+  /** Nodes without any link, one row each. */
+  isolated: TableRow[]
   names: Map<EntityId, Texts>
   /** Typed values of dates, amounts…: they sort better than their names. */
   values: Map<EntityId, string>
@@ -34,14 +37,19 @@ export function buildTable(
 ): GraphTable {
   const used = new Set(statements.flatMap((s) => [s.s, s.p, s.o, ...s.justifications]))
   const rows: TableRow[] = statements.map((s) => ({ key: s.id, s: s.s, p: s.p, o: s.o, statement: s, added: added.get(s.id) }))
+  const isolated: TableRow[] = []
   for (const n of nodes) {
+    if (!isProperty(n.id) && !used.has(n.id) && n.id !== ME) {
+      const text = pickText(n.descriptions, 'fr')
+      isolated.push({ key: `${n.id} alone`, s: n.id, p: text ? 'description' : 'name', o: text ?? pickText(names.get(n.id), 'fr') ?? n.id, added: n.added })
+    }
     // Dates, amounts and the vocabulary of the templates are written by the application.
     if (values.has(n.id) || n.id in VOCABULARY) continue
     const texts = Object.entries(n.descriptions)
     for (const [lang, text] of texts) rows.push({ key: `${n.id} ${lang}`, s: n.id, p: 'description', o: text, added: n.added })
     if (!texts.length && !used.has(n.id)) rows.push({ key: `${n.id} name`, s: n.id, p: 'name', o: pickText(names.get(n.id), 'fr') ?? n.id, added: n.added })
   }
-  return { rows, names, values }
+  return { rows, isolated, names, values }
 }
 
 export interface TableQuery {

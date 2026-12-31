@@ -2,7 +2,7 @@ import { fold, tripleKey, type EntityId, type Statement, type Summary, type Text
 import { APP_GRAPH, PREFIXES, idOf, iri, literal, propIris, statementIri, type Quad } from './rdf'
 import type { DatedLink } from './calendar'
 import { FROM_PERSON, OWN_DATES, OWN_TYPES, readPeople, TO_PERSON } from './people'
-import { ME } from './special'
+import { ME, specialNode } from './special'
 import { buildTable, type GraphTable, type OwnNode } from './table'
 import type { Row, SparqlClient, Term } from './sparql'
 
@@ -81,6 +81,24 @@ export class Repository {
     return this.statements(
       `{ SELECT DISTINCT ?st WHERE { { ?st knl:subject ${x} } UNION { ?st knl:object ${x} } UNION { ?st knl:property ${x} } } }`,
     )
+  }
+
+  /** Every personal link that uses one of the entities, at either end or as a justification. */
+  statementsUsing(ids: EntityId[]): Promise<Statement[]> {
+    if (!ids.length) return Promise.resolve([])
+    return this.statements(`{ SELECT DISTINCT ?st WHERE { VALUES ?x { ${ids.map(iri).join(' ')} }
+      { ?st knl:subject ?x } UNION { ?st knl:object ?x } UNION { ?st prov:wasDerivedFrom/pr:P248 ?x } } }`)
+  }
+
+  /** The nodes among these entities. `plain` ones are dates, times, amounts or delays that the application can write again. */
+  async ownNodes(ids: EntityId[]): Promise<Map<EntityId, { plain: boolean }>> {
+    if (!ids.length) return new Map()
+    const rows = await this.select(`SELECT DISTINCT ?e ?v ?at WHERE { VALUES ?e { ${ids.map(iri).join(' ')} } ?e a knl:Node .
+      OPTIONAL { ?e rdf:value ?v } OPTIONAL { GRAPH ${APP_GRAPH} { ?e knl:favoritedAt ?at } } }`)
+    return new Map(rows.flatMap((r) => {
+      const id = idOf(r.e!.value)
+      return id ? [[id, { plain: !!r.v && !r.at && !!specialNode(id) }] as const] : []
+    }))
   }
 
   async statementsMatching(triples: Triple[]): Promise<Map<string, Statement>> {

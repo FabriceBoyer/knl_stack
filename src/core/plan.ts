@@ -1,13 +1,19 @@
-import { isPersonal, isProperty, isWikidata, newStatementId, tripleKey, type EntityId, type Summary, type Texts, type Triple } from './model'
+import { isPersonal, isProperty, isWikidata, newStatementId, tripleKey, type EntityId, type Statement, type Summary, type Texts, type Triple } from './model'
 import { APP_GRAPH, dateTime, iri, literal, propIris, referenceIri, statementIri, type ChangeSet, type Quad } from './rdf'
 import type { Repository } from './repository'
+import { ME, specialNode } from './special'
 import { checkSteps, entitiesOf, parseStack, type Facts, type NodeText, type StackError, type StackItem, type Step, type ValueType } from './stack'
+import { VOCABULARY } from './templates'
 import type { WikidataSource } from './wikidata'
 
 export interface Check {
   steps: Step[]
   facts: Facts
   error?: StackError
+  /** Nodes that the deletions leave without any link: the user decides. */
+  isolated: EntityId[]
+  /** Dates, times and amounts left without any link, deleted along. */
+  cleared: EntityId[]
 }
 
 /** Wikidata may be slow, paused or offline: personal data must never wait for it for long. */
@@ -43,14 +49,37 @@ async function gatherFacts(steps: Step[], repo: Repository, wikidata: WikidataSo
   }
 }
 
+/** Nodes linked today to what the stack deletes, and to nothing once it is applied. */
+async function leftAlone(steps: Step[], repo: Repository): Promise<Pick<Check, 'isolated' | 'cleared'>> {
+  const deleted = new Set(steps.flatMap((s) => (s.type === 'deleteNode' ? [s.node] : [])))
+  const unlinked = new Set(steps.flatMap((s) => (s.type === 'removeLink' ? [tripleKey(s.triple)] : [])))
+  const gone = (s: Statement) => unlinked.has(tripleKey(s)) || [s.s, s.p, s.o].some((id) => deleted.has(id))
+  const ends = (s: Statement) => [s.s, s.o, ...s.justifications]
+  // What the stack uses elsewhere is wanted.
+  const kept = new Set([ME, ...deleted, ...steps.filter((s) => s.type !== 'removeLink').flatMap(entitiesOf)])
+  const lost = (await Promise.all([...deleted].map((id) => repo.statementsAbout(id)))).flat()
+  const near = [...new Set(lost.flatMap(ends))].filter((id) => isPersonal(id) && !isProperty(id) && !kept.has(id) && !(id in VOCABULARY))
+  const [remaining, nodes] = await Promise.all([repo.statementsUsing(near), repo.ownNodes(near)])
+  const used = new Set(remaining.filter((s) => !gone(s)).flatMap(ends))
+  const alone = near.filter((id) => nodes.has(id) && !used.has(id))
+  return { isolated: alone.filter((id) => !nodes.get(id)!.plain), cleared: alone.filter((id) => nodes.get(id)!.plain) }
+}
+
 /** Finds the first problem in the stack, if any. Reads both graphs but changes nothing. */
 export async function checkStack(items: StackItem[], repo: Repository, wikidata: WikidataSource): Promise<Check> {
-  const { steps: parsed, error } = parseStack(items)
+  let { steps: parsed, error } = parseStack(items)
   const facts = await gatherFacts(parsed, repo, wikidata)
+  // A date or an amount may have been cleaned up since it was put in the stack or in a template.
+  const again = new Map(parsed.flatMap(entitiesOf).flatMap((id) => {
+    const node = isPersonal(id) && !facts.known.has(id) ? specialNode(id) : undefined
+    return node ? [[id, node.text] as const] : []
+  }))
+  if (again.size) ({ steps: parsed, error } = parseStack(items.map((i) => (i.kind === 'entity' && !i.draft && again.has(i.entity) ? { ...i, draft: again.get(i.entity) } : i))))
   // "Me" or a date may exist already: it is then used as it is, not created again.
   const steps = parsed.filter((s) => s.type !== 'createNode' || !facts.known.has(s.node))
   // An error lower in the stack comes first: it is the one to fix before the others.
-  return { steps, facts, error: checkSteps(steps, facts) ?? error }
+  const problem = checkSteps(steps, facts) ?? error
+  return { steps, facts, error: problem, ...(problem ? { isolated: [], cleared: [] } : await leftAlone(steps, repo)) }
 }
 
 const texts = (s: string, p: string, list: Texts): Quad[] =>
@@ -91,7 +120,7 @@ const dedupe = (quads: Quad[]) => [...new Map(quads.map((q) => [`${q.g} ${q.s} $
 
 /** Turns checked steps into exact triples to add and remove. The result can be inverted to undo it. */
 export async function buildChanges(
-  { steps, facts }: Check,
+  { steps, facts, cleared }: Check,
   repo: Repository,
   wikidata: WikidataSource,
   now = new Date(),
@@ -165,6 +194,8 @@ export async function buildChanges(
       for (const id of entitiesOf(step)) if (!isPersonal(id) && !facts.known.has(id)) referenced.add(id)
     }
   }
+
+  for (const quads of await Promise.all(cleared.map((id) => repo.nodeQuads(id)))) remove.push(...quads)
 
   if (referenced.size) {
     // An entity left without its copy stays unknown, so its next use tries again.

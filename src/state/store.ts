@@ -420,6 +420,15 @@ async function runCheck() {
   }
 }
 
+/** Puts the deletion of nodes in the stack, for review: nothing is written yet. */
+export function deleteNodes(ids: EntityId[]) {
+  const deleted = new Set(get().items.flatMap((i, at, all) => (i.kind === 'op' && i.op === 'deleteNode' && all[at - 1]?.kind === 'entity' ? [(all[at - 1] as StackItem & { kind: 'entity' }).entity] : [])))
+  replaceItems([...get().items, ...ids.filter((id) => !deleted.has(id)).flatMap((entity): StackItem[] => [
+    { id: newItemId(), kind: 'entity', entity }, { id: newItemId(), kind: 'op', op: 'deleteNode' },
+  ])])
+  show('stack')
+}
+
 /** Sets the stack without touching undo, saves it and checks it again. */
 function setItems(items: StackItem[], extra: Partial<State> = {}, typing = false) {
   set({ items, check: null, ...extra })
