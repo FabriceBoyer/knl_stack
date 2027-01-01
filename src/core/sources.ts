@@ -31,6 +31,17 @@ const code = (text: string) => {
   const digits = text.replace(/[\s.-]/g, '')
   return /^\d{7,14}$|^\d{9}[xX]$/.test(digits) ? digits : undefined
 }
+/** What a scanned code asks for. The last digit checks the others: a bad reading is refused. */
+export interface Scanned {
+  source: SourceId
+  text: string
+}
+export function scanned(text: string): Scanned | undefined {
+  if (!/^(\d{8}|\d{12,13})$/.test(text)) return undefined
+  const sum = [...text].reverse().reduce((total, d, i) => total + Number(d) * (i % 2 ? 3 : 1), 0)
+  if (sum % 10) return undefined
+  return { source: /^(978\d{10}|979[1-9]\d{9})$/.test(text) ? 'books' : 'food', text }
+}
 const sentence = (...parts: (string | number | null | undefined | false)[]) => parts.filter(Boolean).join(', ')
 const pageFrom = (pattern: RegExp, page: (key: string) => string) => (id: EntityId) => {
   const key = id.match(pattern)?.[1]

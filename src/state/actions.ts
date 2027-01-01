@@ -1,7 +1,7 @@
 import {
   BookmarkPlus, BookOpen, NotebookText, CalendarClock, CalendarDays, Coins, LayoutTemplate, ListChecks, MapPin, UserRound, Braces, CheckCheck, CirclePlus, Clock, Copy, CornerDownLeft, Download, Eraser, ExternalLink, FileCheck, Heart, HeartOff, History, Layers,
   Link2, Link2Off, ListPlus, Moon, PencilLine, Play, Redo2, RefreshCw, RotateCw, Search, Settings2, Star, Trash2, Undo2, ArrowDownUp,
-  CalendarArrowDown, Server, ScanText, Table2, TextSelect, UsersRound, Waypoints, type LucideIcon,
+  CalendarArrowDown, Server, ScanBarcode, ScanText, Table2, TextSelect, UsersRound, Waypoints, type LucideIcon,
 } from 'lucide-react'
 import { BUILT_IN, slotOf, type Template } from '../core/templates'
 import { isPersonal, isProperty, isWikidata, newItemId, wikidataPage, type Texts } from '../core/model'
@@ -57,6 +57,7 @@ export const ACTIONS: Action[] = [
   { id: 'showApplied', label: 'action.showApplied', category: 'view', icon: CheckCheck, run: () => show('history', { tab: 'applied' }) },
   { id: 'showDocs', label: 'action.showDocs', category: 'view', icon: BookOpen, run: () => show('docs') },
   { id: 'showSettings', label: 'action.showSettings', category: 'view', icon: Settings2, run: () => show('settings') },
+  { id: 'scan', label: 'action.scan', category: 'view', icon: ScanBarcode, run: () => useStore.setState({ sheet: 'scan' }) },
 
   op('addLink', Link2),
   op('removeLink', Link2Off),

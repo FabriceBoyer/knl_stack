@@ -13,7 +13,7 @@ import { describedBy, describeLinks, joinDescription } from '../src/core/describ
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
 import { placePage, readPlace, type RawPlace } from '../src/core/places'
-import { origin, OtherSources, readBook, readCompany, readFood } from '../src/core/sources'
+import { origin, OtherSources, readBook, readCompany, readFood, scanned } from '../src/core/sources'
 import { nearby } from '../src/core/near'
 import { hintsIn, moveMarks, nameForm, touchWord, valueIn, wordsOf } from '../src/core/text'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
@@ -706,6 +706,13 @@ describe('other sources', () => {
     expect((await all.search('companies', 'poilane', 'fr')).map((f) => f.same)).toEqual([undefined, undefined])
     expect(await all.search('companies', 'ab', 'fr')).toEqual([])
     vi.unstubAllGlobals()
+  })
+  it('tells books from products, and refuses a bad reading', () => {
+    expect(scanned('9782070612758')).toEqual({ source: 'books', text: '9782070612758' })
+    expect(scanned('3017620422003')?.source).toBe('food')
+    expect(scanned('80050698')?.source).toBe('food')
+    expect(scanned('062020003843')?.source).toBe('food')
+    expect([scanned('3017620422004'), scanned('123'), scanned('https://x.org')]).toEqual([undefined, undefined, undefined])
   })
   it('reads a barcode, and an unknown one', async () => {
     const urls: string[] = []

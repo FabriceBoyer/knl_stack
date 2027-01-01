@@ -1,4 +1,4 @@
-import { origin, OtherSources, type SourceId } from '../core/sources'
+import { origin, OtherSources, type Scanned, type SourceId } from '../core/sources'
 import type { Mark } from '../core/text'
 import { create } from 'zustand'
 import { WikidataCache } from '../core/cache'
@@ -21,7 +21,7 @@ import { applyAppearance, loadSettings, resolveLang, storeSettings, VIEWS, type 
 export const PANELS = ['search', 'selection', 'stack', 'history', 'views', 'docs', 'settings'] as const
 export type PanelId = (typeof PANELS)[number]
 export type HistoryTab = 'favorites' | 'nav' | 'stack' | 'applied'
-export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate' | 'import' | 'server'
+export type SheetId = 'palette' | 'create' | 'edit' | 'templates' | 'slots' | 'value' | 'saveTemplate' | 'import' | 'server' | 'scan'
 
 /** One undoable step. `changes` is set when the stack was applied to the graph. */
 interface Edit {
@@ -97,6 +97,8 @@ interface State {
   searchMode: 'text' | 'near'
   /** The graph and Wikidata, or another source asked on request. */
   searchSource: 'main' | SourceId
+  /** The last code read by the camera, searched without another tap. */
+  scanned: Scanned | null
   /** Entities to search around. */
   anchors: EntityId[]
   notes: Notes
@@ -138,6 +140,7 @@ export const useStore = create<State>()(() => ({
   searchText: '',
   searchMode: 'text',
   searchSource: 'main',
+  scanned: null,
   anchors: [],
   notes: loadNotes(),
   searchFocus: 0,
@@ -390,6 +393,11 @@ export function neighbour(offset: 1 | -1, from: PanelId = get().panel): PanelId 
 export function focusSearch(text?: string) {
   show('search')
   set((s) => ({ searchFocus: s.searchFocus + 1, searchMode: 'text', searchText: text ?? s.searchText }))
+}
+
+export function searchScanned(scanned: Scanned) {
+  set({ scanned, searchMode: 'text', searchSource: scanned.source, searchText: scanned.text })
+  show('search')
 }
 
 export const setAnchors = (anchors: EntityId[]) => set({ anchors })

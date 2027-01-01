@@ -165,6 +165,8 @@ Par défaut, la recherche interroge ton graphe et Wikidata. Le menu **Source** e
 | **Livres** | Open Library | titre, auteur, ISBN |
 | **Produits alimentaires** | Open Food Facts | nom, code-barres |
 
+**Scanner un code-barres** (menu Actions, ou « Scanner » à côté de la recherche de livres et de produits) lit le code avec l'appareil photo et lance la recherche : Open Library pour un ISBN, Open Food Facts pour le reste. La lecture se fait sur l'appareil ; seul le numéro est envoyé. Le navigateur exige une adresse en HTTPS (ou `localhost`).
+
 Les mêmes sources sont à la fin des choix, sous « Chercher ailleurs », dans les formulaires des modèles et dans la vue Texte.
 
 - Rien n'est envoyé à ces services avant ton appui : leurs règles limitent le nombre de recherches et interdisent parfois d'en faire pendant la frappe.

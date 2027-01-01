@@ -1,4 +1,4 @@
-import { CirclePlus, Search, X } from 'lucide-react'
+import { CirclePlus, ScanBarcode, Search, X } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { SOURCES, sources } from '../core/sources'
 import type { Key } from '../i18n'
@@ -29,7 +29,7 @@ function TextSearch() {
   const source = useStore((s) => s.searchSource)
   const other = source === 'main' ? undefined : source
   const { groups, loading, error, query } = useSearch(text, other ? 'nodes' : kind, !other)
-  const elsewhere = useSource(text)
+  const elsewhere = useSource(text, useStore((s) => s.scanned))
   const answered = other !== undefined && elsewhere.source === other
   const own = new Set(groups.flatMap((g) => g.ids))
   const found = answered ? elsewhere.ids.filter((id) => !own.has(id)) : []
@@ -62,7 +62,7 @@ function TextSearch() {
             {SOURCES.map((s) => <option key={s} value={s}>{t(`source.${s}`)} ({sources[s].site})</option>)}
           </select>
         </label>
-        {other ? <button className="button" data-primary disabled={!text.trim() || answered} onClick={() => elsewhere.ask(other)}><SourceIcon source={other} />{t('source.ask')}</button> : <Segments value={kind} onChange={setKind} options={[['all', 'search.all'], ['nodes', 'search.nodes'], ['properties', 'search.properties']]} />}
+        {other ? <div className="ask-row"><button className="button" data-primary disabled={!text.trim() || answered} onClick={() => elsewhere.ask(other)}><SourceIcon source={other} />{t('source.ask')}</button>{(other === 'books' || other === 'food') && <button className="button" data-tone="tool" onClick={() => useStore.setState({ sheet: 'scan' })}><ScanBarcode />{t('scan.short')}</button>}</div> : <Segments value={kind} onChange={setKind} options={[['all', 'search.all'], ['nodes', 'search.nodes'], ['properties', 'search.properties']]} />}
       </div>
       <div className="panel-scroll search-results" onKeyDown={arrowNavigation}>
         {groups.map((g) => (
