@@ -65,6 +65,7 @@ Alice                       ← 1  sujet
 
 - La pile est vérifiée en direct. L'élément fautif est encadré et le problème expliqué ; sinon, les effets sont résumés en clair.
 - **Appliquer** écrit tout en une transaction, ou rien. **Annuler** défait aussi une pile déjà appliquée, tant que la page n'est pas rechargée.
+- Touche un élément pour le déplier, puis « Dupliquer » pour en mettre une copie en haut de la pile. Un champ à compléter s'ouvre dans le formulaire.
 - Appui long puis glisser pour réordonner (poignée et flèches au clavier).
 - « Créer et empiler » prépare un nœud ou une propriété à toi ; il n'est créé qu'à l'application.
 - Pour justifier ou supprimer un lien existant, déplie-le dans la sélection et empile le lien entier.
@@ -178,6 +179,7 @@ La vue **Personnes** rassemble tout ce qui est connu de quelqu'un : ses liens (e
 
 - Une personne est un nœud de nature « être humain » (Q5), ou un nœud sans nature cité comme tel : participant, auteur, débiteur, prêteur, parent, conjoint…, ou qui a un employeur, un métier, une date de naissance…
 - Ta page montre aussi ce qui n'est attribué à personne : une idée ou une activité datée est la tienne, sauf si elle a un auteur (P50 ou P170). Un nœud daté dont la nature n'est pas reconnue est rangé dans les activités.
+- Touche le titre d'un bloc pour le replier ou le déplier, ou « Tout replier ». Le choix vaut pour toutes les personnes et reste sur l'appareil.
 - Depuis la page d'une personne, « Idée » la met comme auteur et « Activité » comme participante.
 
 La vue **Table** montre uniquement ce que tu as ajouté au graphe, un triplet par ligne : tes liens (avec leurs justifications), les descriptions de tes nœuds, et le nom de ceux qui n'ont encore aucun lien. Les favoris, historiques, piles et les données de Wikidata n'y sont pas.

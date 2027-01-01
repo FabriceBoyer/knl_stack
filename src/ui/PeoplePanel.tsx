@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronRight, Footprints, Lightbulb, Repeat, UserRound, UserRoundPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Footprints, Lightbulb, Repeat, UserRound, UserRoundPlus } from 'lucide-react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import type { EntityId } from '../core/model'
 import { readPerson, type PersonFact, type PersonItem } from '../core/people'
 import { ME } from '../core/special'
+import type { PersonBlock } from '../state/settings'
 import { BUILT_IN } from '../core/templates'
-import { applyTemplate, repository, select, show, useStore } from '../state/store'
+import { applyTemplate, repository, select, show, updateSettings, useStore } from '../state/store'
 import { Label, Mark } from './Entity'
 import { arrowNavigation, useFormat, useLabels, useLang, usePersonal, useT, useTexts } from './hooks'
 import { SearchField } from './SearchPanel'
@@ -76,6 +77,9 @@ function Person({ id }: { id: EntityId }) {
   const { label, own: description, known } = useName(id)
   const links = usePersonal('views', () => repository().around(id))
   const page = useMemo(() => readPerson(id, links.data ?? []), [id, links.data])
+  const folded = useStore((s) => s.settings.folded)
+  const blocks: PersonBlock[] = [...(page.facts.length ? ['facts' as const] : []), ...page.groups.map((g) => g.name)]
+  const allFolded = blocks.every((b) => folded.includes(b))
   const empty = !page.facts.length && !page.groups.length
   const other = id === ME ? undefined : id
   return (
@@ -89,8 +93,13 @@ function Person({ id }: { id: EntityId }) {
       </div>
       <div className="panel-scroll person" onKeyDown={arrowNavigation}>
         {links.error && <p className="notice" data-tone="error">{t('people.failed', links.error)}</p>}
-        {page.facts.length > 0 && <dl className="person-facts">{page.facts.map((f) => <Fact key={f.property} fact={f} />)}</dl>}
-        {page.groups.map((g) => <Group key={g.name} title={t(`people.${g.name}`)} items={g.items} />)}
+        {blocks.length > 1 && (
+          <button className="fold-all" data-nav onClick={() => updateSettings({ folded: allFolded ? folded.filter((b) => !blocks.includes(b)) : [...new Set([...folded, ...blocks])] })}>
+            {allFolded ? <ChevronsUpDown aria-hidden /> : <ChevronsDownUp aria-hidden />}{t(allFolded ? 'people.unfoldAll' : 'people.foldAll')}
+          </button>
+        )}
+        {page.facts.length > 0 && <Block name="facts" count={page.facts.length}><dl className="person-facts">{page.facts.map((f) => <Fact key={f.property} fact={f} />)}</dl></Block>}
+        {page.groups.map((g) => <Block key={g.name} name={g.name} count={g.items.length}><Items items={g.items} /></Block>)}
         {empty && !links.error && <p className="muted hint">{t(links.loading ? 'entity.loading' : other ? 'people.empty' : 'people.emptyMe')}</p>}
       </div>
       <div className="panel-foot foot-row">
@@ -111,15 +120,30 @@ function Fact({ fact }: { fact: PersonFact }) {
 }
 
 const FIRST_ROWS = 5
-function Group({ title, items }: { title: string; items: PersonItem[] }) {
+/** Folded blocks stay so on every person and after a reload. */
+function Block({ name, count, children }: { name: PersonBlock; count: number; children: ReactNode }) {
+  const t = useT()
+  const id = useId()
+  const folded = useStore((s) => s.settings.folded)
+  const open = !folded.includes(name)
+  return (
+    <section>
+      <h3><button className="fold" data-nav aria-expanded={open} aria-controls={id} onClick={() => updateSettings({ folded: open ? [...folded, name] : folded.filter((b) => b !== name) })}>
+        {t(`people.${name}`)} <span className="muted">{count}</span><ChevronDown aria-hidden />
+      </button></h3>
+      <div id={id} hidden={!open}>{open && children}</div>
+    </section>
+  )
+}
+
+function Items({ items }: { items: PersonItem[] }) {
   const t = useT()
   const [limit, setLimit] = useState(FIRST_ROWS)
   return (
-    <section>
-      <h3>{title} <span className="muted">{items.length}</span></h3>
+    <>
       <ul className="rows">{items.slice(0, limit).map((i) => <ItemRow key={i.node} item={i} />)}</ul>
       {items.length > limit && <button className="button" data-nav onClick={() => setLimit(limit + 30)}>{t('selection.more')} ({items.length - limit})</button>}
-    </section>
+    </>
   )
 }
 

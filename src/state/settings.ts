@@ -1,3 +1,4 @@
+import type { PersonGroup } from '../core/people'
 import type { Lang } from '../core/model'
 import { systemLang } from '../i18n'
 
@@ -5,6 +6,7 @@ export const PALETTES = ['violet', 'ocean', 'forest', 'terracotta', 'rose', 'gra
 export type Palette = (typeof PALETTES)[number]
 
 /** Views of the dedicated panel, in the order of its tabs. */
+export type PersonBlock = PersonGroup | 'facts'
 export const VIEWS = ['calendar', 'journal', 'people', 'table', 'text'] as const
 export type View = (typeof VIEWS)[number]
 
@@ -25,6 +27,8 @@ export interface Settings {
   palette: Palette
   /** Last view used on this device. */
   view: View
+  /** Blocks folded on the page of every person. */
+  folded: PersonBlock[]
   /** Last calendar view used on this device. */
   calendar: 'month' | 'week' | 'day' | 'agenda'
 }
@@ -42,6 +46,7 @@ export const DEFAULTS: Settings = {
   theme: 'auto',
   palette: 'violet',
   view: 'calendar',
+  folded: [],
   calendar: 'month',
 }
 const KEY = 'knl-settings'

@@ -2,13 +2,13 @@ import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, us
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, LayoutTemplate, ListChecks, ScanText, SquareDashed, Trash2, X } from 'lucide-react'
+import { Copy, GripVertical, LayoutTemplate, ListChecks, ScanText, SquareDashed, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { isProperty, pickText, type EntityId } from '../core/model'
 import { entitiesOf, expectsOperation, type StackError, type StackItem, type Step } from '../core/stack'
 import type { Key } from '../i18n'
 import { action, isEnabled } from '../state/actions'
-import { deleteNodes, openSlots, removeItem, replaceItems, useStore } from '../state/store'
+import { deleteNodes, duplicateItem, openSlots, removeItem, replaceItems, useStore } from '../state/store'
 import { EntityDetails, Justifications, Mark } from './Entity'
 import { arrowNavigation, useLabels, useLang, useT, useTexts } from './hooks'
 import { Segments } from './SearchPanel'
@@ -103,7 +103,6 @@ function OpTitle({ item }: { item: StackItem & { kind: 'op' } }) {
 function StackRow({ item, invalid, open, onToggle }: { item: StackItem; invalid: boolean; open: boolean; onToggle: () => void }) {
   const t = useT()
   const { setNodeRef, setActivatorNodeRef, listeners, attributes, transform, transition, isDragging } = useSortable({ id: item.id })
-  const expandable = item.kind === 'entity' || (item.kind === 'statement' && item.statement.justifications.length > 0)
   const kind = item.kind === 'entity' && isProperty(item.entity) ? 'property' : item.kind
   return (
     <li
@@ -113,13 +112,21 @@ function StackRow({ item, invalid, open, onToggle }: { item: StackItem; invalid:
     >
       <div className="stack-line">
         <button ref={setActivatorNodeRef} className="handle" {...attributes} onKeyDown={listeners?.onKeyDown as never} aria-label={t('stack.drag')}><GripVertical /></button>
-        <button className="row-main" data-nav aria-expanded={expandable ? open : undefined} onClick={item.kind === 'slot' ? () => openSlots(item.slot.key) : expandable ? onToggle : undefined}>
+        <button className="row-main" data-nav aria-expanded={item.kind === 'slot' ? undefined : open} onClick={item.kind === 'slot' ? () => openSlots(item.slot.key) : onToggle}>
           {item.kind === 'entity' ? <EntityTitle item={item} /> : item.kind === 'statement' ? <StatementTitle item={item} /> : item.kind === 'slot' ? <SlotTitle item={item} /> : <OpTitle item={item} />}
         </button>
         <button className="icon-button" aria-label={t('stack.remove')} title={t('stack.remove')} onClick={() => removeItem(item.id)}><X /></button>
       </div>
-      {open && item.kind === 'entity' && <div className="row-body"><EntityDetails id={item.entity} /></div>}
-      {open && item.kind === 'statement' && <div className="row-body"><Justifications ids={item.statement.justifications} /></div>}
+      {open && (
+        <div className="row-body">
+          {item.kind === 'entity' && <EntityDetails id={item.entity} />}
+          {item.kind === 'statement' && <Justifications ids={item.statement.justifications} />}
+          <button className="chip" onClick={() => {
+            onToggle()
+            duplicateItem(item)
+          }}><Copy aria-hidden />{t('stack.duplicate')}</button>
+        </div>
+      )}
     </li>
   )
 }

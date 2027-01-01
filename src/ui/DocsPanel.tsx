@@ -36,7 +36,7 @@ const French = () => (
     <p>« Moi », une date, un montant ou ta position s’empilent depuis les actions. Le même jour donne toujours le même nœud : sélectionne-le pour retrouver tout ce qui s’y rattache.</p>
     <h3>Vues : calendrier, journal, personnes, table</h3>
     <p>Le panneau « Vues » montre ton graphe sous un angle choisi en haut. Le calendrier montre tes rendez-vous par mois, semaine, jour ou en planning. Touche une heure libre pour y préparer un rendez-vous, ou un rendez-vous pour l’ouvrir. Le journal rassemble tout ce qui est lié à chaque jour, le plus récent en haut : notes, rendez-vous, dépenses, échéances… Une nouvelle note ou un nouveau rendez-vous apparaît une fois la pile appliquée.</p>
-    <p>La vue « Personnes » rassemble ce qui est connu de quelqu’un : idées, activités, rendez-vous, dettes… Elle s’ouvre sur toi ; « Changer » mène aux autres. Ta page montre aussi tout ce qui n’est attribué à personne.</p>
+    <p>La vue « Personnes » rassemble ce qui est connu de quelqu’un : idées, activités, rendez-vous, dettes… Elle s’ouvre sur toi ; « Changer » mène aux autres. Touche le titre d’un bloc pour le replier. Ta page montre aussi tout ce qui n’est attribué à personne.</p>
     <p>La vue « Table » liste tout ce que tu as ajouté, un triplet par ligne. Filtre par texte ou par propriété, trie en touchant un titre de colonne, et touche une cellule pour l’ouvrir, filtrer sur elle ou l’empiler.</p>
     <h3>Rappels</h3>
     <p>Ajoute un ou plusieurs rappels en créant un rendez-vous, ou plus tard depuis sa sélection. Ils s’affichent tant que l’application est ouverte, même en arrière-plan. Pour être prévenu application fermée, « Vers l’agenda » copie le rendez-vous et ses rappels dans l’agenda du téléphone.</p>
@@ -46,6 +46,7 @@ const French = () => (
     <ul>
       <li>Glisse à gauche ou à droite, ou utilise les flèches du bas, pour changer de panneau.</li>
       <li>Un premier appui sur un nœud montre ses détails, un second le sélectionne.</li>
+      <li>Touche un élément de la pile pour voir ses détails et le dupliquer.</li>
       <li>Appui long sur un élément de la pile, puis glisse, pour le déplacer.</li>
       <li>Au clavier : <kbd>Ctrl K</kbd> pour les actions, <kbd>↑</kbd> <kbd>↓</kbd> dans les listes, <kbd>Entrée</kbd> pour déplier puis sélectionner.</li>
     </ul>
@@ -83,7 +84,7 @@ const English = () => (
     <p>“Me”, a date, an amount or your position can be added to the stack from the actions. The same day always gives the same node: select it to find everything attached to it.</p>
     <h3>Views: calendar, journal, people, table</h3>
     <p>The “Views” panel shows your graph from an angle chosen at the top. The calendar shows your appointments by month, week, day or as a schedule. Tap a free time to prepare an appointment there, or an appointment to open it. The journal gathers everything linked to each day, latest first: entries, appointments, expenses, due dates… A new entry or appointment appears once the stack is applied.</p>
-    <p>The “People” view gathers what is known about someone: ideas, activities, appointments, debts… It opens on you; “Change” leads to the others. Your page also shows everything that is not attributed to anyone.</p>
+    <p>The “People” view gathers what is known about someone: ideas, activities, appointments, debts… It opens on you; “Change” leads to the others. Tap the title of a block to fold it. Your page also shows everything that is not attributed to anyone.</p>
     <p>The “Table” view lists everything you added, one triple per row. Filter by text or by property, tap a column title to sort, and tap a cell to open it, filter on it or add it to the stack.</p>
     <h3>Reminders</h3>
     <p>Add one or more reminders when you create an appointment, or later from its selection. They show while the application is open, even in the background. To be told when it is closed, “To calendar app” copies the appointment and its reminders to the phone’s calendar.</p>
@@ -93,6 +94,7 @@ const English = () => (
     <ul>
       <li>Swipe left or right, or use the bottom arrows, to change panel.</li>
       <li>Tap a node once for details, tap again to select it.</li>
+      <li>Tap a stack item to see its details and duplicate it.</li>
       <li>Long-press a stack item, then drag, to move it.</li>
       <li>On a keyboard: <kbd>Ctrl K</kbd> for actions, <kbd>↑</kbd> <kbd>↓</kbd> in lists, <kbd>Enter</kbd> to unfold then select.</li>
     </ul>

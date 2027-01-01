@@ -708,6 +708,12 @@ export async function forgetFromHistory(id: EntityId, which: 'lastVisited' | 'la
   })
 }
 
+/** Puts a copy on top of the stack, where the next operation takes it. */
+export function duplicateItem(item: StackItem) {
+  if (locked()) return
+  replaceItems([...get().items, { ...item, id: newItemId() }])
+  notify(t('stack.duplicated'), true)
+}
 export function removeItem(id: string) {
   const { items, removed } = get()
   const item = items.find((i) => i.id === id)
