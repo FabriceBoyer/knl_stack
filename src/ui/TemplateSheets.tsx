@@ -10,7 +10,7 @@ import {
 } from '../state/store'
 import { Label, Mark } from './Entity'
 import { useLang, useT, useTexts } from './hooks'
-import { PlaceChoices } from './Places'
+import { SourceChoices } from './Sources'
 import { Segments } from './SearchPanel'
 import { Sheet } from './Sheet'
 import { useSearch } from './useSearch'
@@ -252,7 +252,7 @@ function Results({ text, property, onPick, onCreate }: {
       {groups.flatMap((g) => g.ids).slice(0, 8).map((id) => <Result key={id} id={id} onPick={() => onPick(id, draftOf(id))} />)}
       {loading && <li className="muted hint" role="status">{t('search.loading')}</li>}
       {!loading && error && <li className="muted hint">{t('search.failed', error)}</li>}
-      {!property && <PlaceChoices text={text} onPick={onPick} />}
+      {!property && <SourceChoices text={text} onPick={onPick} />}
     </ul>
   )
 }

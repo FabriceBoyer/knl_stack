@@ -1,4 +1,4 @@
-import { OpenStreetMap, placePage } from '../core/places'
+import { origin, OtherSources, type SourceId } from '../core/sources'
 import type { Mark } from '../core/text'
 import { create } from 'zustand'
 import { WikidataCache } from '../core/cache'
@@ -96,7 +96,7 @@ interface State {
   searchText: string
   searchMode: 'text' | 'near'
   /** The graph and Wikidata, or another source asked on request. */
-  searchSource: 'main' | 'osm'
+  searchSource: 'main' | SourceId
   /** Entities to search around. */
   anchors: EntityId[]
   notes: Notes
@@ -403,8 +403,8 @@ function recordVisit(id: EntityId) {
   const at = new Date().toISOString()
   set((s) => ({ visited: new Map(s.visited).set(id, at) }))
   // Drafts are not in the graph yet; their history starts once they are created.
-  // A place seen in a search of another day may have no node at all.
-  if (!isDraft(id) && !(placePage(id) && !get().summaries[id])) repo.touch(id, 'lastVisited', at).catch(offline)
+  // Something seen in a search of another day may have no node at all.
+  if (!isDraft(id) && !(origin(id) && !get().summaries[id])) repo.touch(id, 'lastVisited', at).catch(offline)
 }
 export function select(id: EntityId) {
   set((s) => {
@@ -443,19 +443,18 @@ export function followHash() {
 }
 
 /* ---------- Stack ---------- */
-/** Places found elsewhere: not in the graph, and maybe never, but ready to be used. */
+/** Things found in other sources: not in the graph, and maybe never, but ready to be used. */
 const offered = new Map<EntityId, NodeText>()
 const written = new Set<EntityId>()
 const offeredItems = (): StackItem[] => [...offered].filter(([id]) => !written.has(id)).map(([entity, draft]) => ({ id: entity, kind: 'entity', entity, draft }))
-const places = new OpenStreetMap()
-export async function searchPlaces(text: string): Promise<EntityId[]> {
-  const found = await places.search(text, lang())
-  // A place used before keeps the name it has in the graph.
-  const drafts = found.flatMap((f) => (f.draft ? [f.entity] : []))
-  for (const s of await repo.summaries(drafts).catch(() => [] as Summary[])) written.add(s.id)
-  for (const f of found) if (f.draft) offered.set(f.entity, f.draft)
+const others = new OtherSources(() => get().settings.sparql)
+export async function searchSource(source: SourceId, text: string): Promise<EntityId[]> {
+  const found = await others.search(source, text, lang())
+  // What was used before keeps the node and the name it has in the graph, even if Wikidata has it too.
+  if (found.length) for (const s of await repo.summaries(found.map((f) => f.entity)).catch(() => [] as Summary[])) written.add(s.id)
+  for (const f of found) if (!f.same) offered.set(f.entity, f.draft)
   rememberDrafts(offeredItems())
-  return found.map((f) => f.entity)
+  return [...new Set(found.map((f) => (f.same && !written.has(f.entity) ? f.same : f.entity)))]
 }
 
 export const isDraft = (id: EntityId) => draftOf(id) !== undefined

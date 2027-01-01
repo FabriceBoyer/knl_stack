@@ -1,12 +1,6 @@
 import { isWikidata, type EntityId, type Lang } from './model'
-import { politeFetch } from './wikidata'
-import type { NodeText } from './stack'
+import type { Found } from './sources'
 
-/** A place found outside the graph: a Wikidata entity when it has one, a node to create otherwise. */
-export interface Found {
-  entity: EntityId
-  draft?: NodeText
-}
 export interface RawPlace {
   osm_type: string
   osm_id: number
@@ -29,7 +23,6 @@ export const placePage = (id: EntityId): string | undefined => {
 export function readPlace(raw: RawPlace, lang: Lang): Found | undefined {
   if (!KINDS[raw.osm_type] || !Number.isSafeInteger(raw.osm_id)) return undefined
   const same = raw.extratags?.wikidata
-  if (same && isWikidata(same)) return { entity: same }
   const [lat, lon] = [Number(raw.lat), Number(raw.lon)]
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined
   const a = raw.address ?? {}
@@ -38,30 +31,8 @@ export function readPlace(raw: RawPlace, lang: Lang): Found | undefined {
   const town = [a.postcode, city].filter(Boolean).join(' ')
   const full = [street, town, a.country].filter(Boolean).join(', ') || raw.display_name
   const label = raw.name || [street, city].filter(Boolean).join(', ') || raw.display_name
-  return { entity: placeId(raw.osm_type, raw.osm_id), draft: { label, description: full, lang, place: { lat, lon } } }
+  return { entity: placeId(raw.osm_type, raw.osm_id), draft: { label, description: full, lang, place: { lat, lon } }, ...(same && isWikidata(same) ? { same } : {}) }
 }
 
-const GAP = 1100
 /** Nominatim asks for one search a second at most, never while typing. */
-export class OpenStreetMap {
-  private fetch = politeFetch(undefined, 1)
-  private known = new Map<string, Found[]>()
-  private next = 0
-
-  constructor(private url = 'https://nominatim.openstreetmap.org/search') {}
-
-  async search(text: string, lang: Lang): Promise<Found[]> {
-    const q = text.trim()
-    const key = `${lang}/${q.toLowerCase()}`
-    const known = this.known.get(key)
-    if (known || !q) return known ?? []
-    const wait = this.next - Date.now()
-    this.next = Math.max(this.next, Date.now()) + GAP
-    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
-    const params = new URLSearchParams({ q, format: 'jsonv2', limit: '10', addressdetails: '1', extratags: '1', 'accept-language': lang })
-    const raw = (await this.fetch(`${this.url}?${params}`)) as RawPlace[]
-    const found = [...new Map(raw.flatMap((r) => readPlace(r, lang) ?? []).map((f) => [f.entity, f])).values()]
-    this.known.set(key, found)
-    return found
-  }
-}
+export const OSM_GAP = 1100

@@ -26,8 +26,8 @@ const French = () => (
     <p>Un modèle prépare une pile dont il reste à compléter quelques champs : rendez-vous, note de journal, dette, emprunt, idée, activité… Un champ facultatif laissé vide est simplement ignoré. Le modèle s’ajoute seulement à la pile : c’est toi qui l’appliques ensuite. « Enregistrer la pile comme modèle » garde ta propre pile, en choisissant ce qui sera demandé à chaque fois.</p>
     <h3>Partir d’un texte</h3>
     <p>La vue « Texte » transforme un message, une note ou un article en pile. Colle-le, touche un mot, étends le choix au mot voisin si besoin, puis choisis l’entité ou la relation trouvée, ou crée-la. Les noms connus, dates, heures et montants sont soulignés : un seul appui les prend en entier. Chaque choix remplit le lien en bas, sujet, propriété, objet ; « Empiler le lien » l’ajoute à la pile et garde le sujet pour le suivant.</p>
-    <h3>Chercher une adresse</h3>
-    <p>Dans la recherche, choisis la source « Adresses et lieux », écris une adresse ou un commerce, puis lance la recherche sur OpenStreetMap. Les formulaires et la vue « Texte » la proposent aussi à la fin des choix. Le lieu n’entre dans ton graphe que si tu l’empiles et appliques ; « Y aller » ouvre ensuite la navigation du téléphone.</p>
+    <h3>Chercher une adresse, une entreprise, un livre, un produit</h3>
+    <p>Dans la recherche, choisis une autre source : OpenStreetMap, l’Annuaire des Entreprises, Open Library ou Open Food Facts, puis lance la recherche. Un SIREN, un ISBN ou un code-barres marche aussi. Les formulaires et la vue « Texte » proposent ces sources sous « Chercher ailleurs ». Le résultat n’entre dans ton graphe que si tu l’empiles et appliques ; sa sélection ouvre ensuite sa page d’origine et, pour un lieu ou une entreprise, la navigation du téléphone.</p>
     <h3>Chercher par proximité</h3>
     <p>Dans la recherche, « Par proximité » trouve des entités sans connaître leur nom, à partir de celles que tu donnes. Les plus liées à toutes viennent en premier, avec la raison : un lien direct, ou un détour par une autre entité. « Chercher autour », sur une ligne dépliée, ajoute une entité de départ.</p>
     <h3>Importer un document</h3>
@@ -76,8 +76,8 @@ const English = () => (
     <p>A template prepares a stack with a few fields left to fill in: appointment, journal entry, debt, borrowing, idea, activity… An optional field left empty is simply skipped. The template is only added to the stack: you apply it yourself afterwards. “Save stack as template” keeps your own stack, and lets you choose what is asked each time.</p>
     <h3>Start from a text</h3>
     <p>The “Text” view turns a message, a note or an article into a stack. Paste it, tap a word, extend the choice to the next word if needed, then pick the entity or relation found, or create it. Known names, dates, times and amounts are underlined: one tap takes them whole. Each choice fills the link at the bottom, subject, property, object; “Add link to stack” adds it and keeps the subject for the next one.</p>
-    <h3>Find an address</h3>
-    <p>In the search, choose the source “Addresses and places”, type an address or a shop, then search OpenStreetMap. Forms and the “Text” view offer it too, after the other choices. The place enters your graph only once you stack and apply it; “Go there” then opens the phone’s navigation.</p>
+    <h3>Find an address, a company, a book, a product</h3>
+    <p>In the search, choose another source: OpenStreetMap, the French company directory, Open Library or Open Food Facts, then start the search. A SIREN number, an ISBN or a barcode works too. Forms and the “Text” view offer these sources under “Search elsewhere”. The result enters your graph only once you stack and apply it; its selection then opens its original page and, for a place or a company, the phone’s navigation.</p>
     <h3>Search by proximity</h3>
     <p>In the search, “By proximity” finds entities without knowing their name, from the ones you give. Those linked to the most of them come first, with the reason: a direct link, or a detour through another entity. “Search around”, on an unfolded row, adds a starting entity.</p>
     <h3>Import a document</h3>

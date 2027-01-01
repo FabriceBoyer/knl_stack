@@ -12,7 +12,8 @@ import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, o
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
-import { OpenStreetMap, placePage, readPlace, type RawPlace } from '../src/core/places'
+import { placePage, readPlace, type RawPlace } from '../src/core/places'
+import { origin, OtherSources, readBook, readCompany, readFood } from '../src/core/sources'
 import { nearby } from '../src/core/near'
 import { hintsIn, moveMarks, nameForm, touchWord, valueIn, wordsOf } from '../src/core/text'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
@@ -636,8 +637,8 @@ describe('places', () => {
   it('reads an address, a shop, and prefers Wikidata', () => {
     expect(readPlace(raw, 'fr')).toEqual({ entity: 'Non703432291', draft: { label: '10 Rue de Rivoli, Paris', description: '10 Rue de Rivoli, 75004 Paris, France', lang: 'fr', place: { lat: 48.8554814, lon: 2.3604077 } } })
     expect(readPlace({ ...raw, name: 'Chez Léon' }, 'fr')?.draft?.label).toBe('Chez Léon')
-    expect(readPlace({ ...raw, extratags: { wikidata: 'Q243' } }, 'fr')).toEqual({ entity: 'Q243' })
-    expect(readPlace({ ...raw, extratags: { wikidata: 'Q1;Q2' } }, 'fr')?.entity).toBe('Non703432291')
+    expect(readPlace({ ...raw, extratags: { wikidata: 'Q243' } }, 'fr')).toMatchObject({ entity: 'Non703432291', same: 'Q243' })
+    expect(readPlace({ ...raw, extratags: { wikidata: 'Q1;Q2' } }, 'fr')?.same).toBeUndefined()
     expect(readPlace({ ...raw, osm_type: 'other' }, 'fr')).toBeUndefined()
     expect([placePage('Now5013364'), placePage('Nabc')]).toEqual(['https://www.openstreetmap.org/way/5013364', undefined])
   })
@@ -657,11 +658,63 @@ describe('places', () => {
   it('asks once for the same text', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify([raw, raw])))
     vi.stubGlobal('fetch', fetch)
-    const osm = new OpenStreetMap()
-    expect(await osm.search(' Rivoli ', 'fr')).toHaveLength(1)
-    await osm.search('rivoli', 'fr')
-    await osm.search('  ', 'fr')
+    const osm = new OtherSources(() => 'https://sparql.test')
+    expect(await osm.search('osm', ' Rivoli ', 'fr')).toHaveLength(1)
+    await osm.search('osm', 'Rivoli', 'fr')
+    await osm.search('osm', '  ', 'fr')
     expect(fetch).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('other sources', () => {
+  const company = { siren: '324445030', nom_complet: 'POILANE', etat_administratif: 'A', siege: { adresse: '8 RUE DU CHERCHE-MIDI 75006 PARIS', latitude: '48.85', longitude: '2.32' } }
+  const bindings = (...rows: [string, string][]) => ({ results: { bindings: rows.map(([v, e]) => ({ v: { type: 'literal', value: v }, e: { type: 'uri', value: `http://www.wikidata.org/entity/${e}` } })) } })
+  const answer = (json: unknown, status = 200) => new Response(JSON.stringify(json), { status })
+  it('reads companies, books and food', () => {
+    expect(readCompany(company, 'fr')).toEqual({ entity: 'Nc324445030', draft: { label: 'POILANE', lang: 'fr', description: 'Entreprise, 8 RUE DU CHERCHE-MIDI 75006 PARIS, SIREN 324445030', place: { lat: 48.85, lon: 2.32 } } })
+    expect(readCompany({ ...company, etat_administratif: 'C', siege: { latitude: null, longitude: null } }, 'fr')?.draft).toEqual({ label: 'POILANE', lang: 'fr', description: 'Entreprise, fermée, SIREN 324445030' })
+    expect(readCompany({ ...company, nom_complet: null }, 'fr')).toBeUndefined()
+    const book = { key: '/works/OL10263W', title: 'The Little Prince', author_name: ['A. de Saint-Exupéry'], first_publish_year: 1943, editions: { docs: [{ title: 'Le petit prince', language: ['fre'] }] } }
+    expect(readBook(book, 'fr')).toEqual({ entity: 'Nb10263w', draft: { label: 'Le petit prince', lang: 'fr', description: 'Livre, A. de Saint-Exupéry, 1943' } })
+    expect(readBook(book, 'en')?.draft.label).toBe('The Little Prince')
+    expect(readFood({ code: '3017620422003', product_name: 'Nutella', brands: ['xx:ferrero', 'xx:Ferrero'], quantity: '400 g', nutriscore_grade: 'e' }, 'fr')?.draft.description).toBe('Produit alimentaire, Ferrero, 400 g, Nutri-Score E')
+    expect(readFood({ code: '3017620422003', brands: 'Ferrero, Nutella', nutriscore_grade: 'unknown', product_name: 'x' }, 'en')?.draft.description).toBe('Food product, Ferrero, Nutella')
+    expect(readFood({ code: '12"} x', product_name: 'x' }, 'fr')).toBeUndefined()
+  })
+  it('keeps the page, without a position too, and deletes it', async () => {
+    expect(origin('Nc324445030')?.page).toBe('https://annuaire-entreprises.data.gouv.fr/entreprise/324445030')
+    expect(origin('Nb10263w')?.page).toBe('https://openlibrary.org/works/OL10263W')
+    expect([origin('Nalice'), origin('Q42')]).toEqual([undefined, undefined])
+    const food = readFood({ code: '3017620422003', product_name: 'Nutella' }, 'fr')!
+    await apply({ id: `i${n++}`, kind: 'entity', entity: food.entity, draft: food.draft }, e('P31'), e('Q2095'), op('addLink'))
+    expect(client.dump().some((q) => q.includes('exactMatch') && q.includes('openfoodfacts.org/product/3017620422003'))).toBe(true)
+    await apply(e(food.entity), op('deleteNode'))
+    expect(client.dump().filter((q) => q.includes('3017620422003'))).toEqual([])
+  })
+  it('prefers a sure Wikidata entity, and does without an answer', async () => {
+    const urls: string[] = []
+    let wikidata = () => answer(bindings(['324445030', 'Q1'], ['111111111', 'Q2'], ['111111111', 'Q3']))
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url)
+      return url.startsWith('https://sparql.test') ? wikidata() : answer({ results: [company, { ...company, siren: '111111111' }] })
+    }))
+    const all = new OtherSources(() => 'https://sparql.test')
+    expect((await all.search('companies', '324 445 030', 'fr')).map((f) => f.same)).toEqual(['Q1', undefined])
+    expect(urls[0]).toContain('q=324445030&')
+    wikidata = () => answer({}, 500)
+    expect((await all.search('companies', 'poilane', 'fr')).map((f) => f.same)).toEqual([undefined, undefined])
+    expect(await all.search('companies', 'ab', 'fr')).toEqual([])
+    vi.unstubAllGlobals()
+  })
+  it('reads a barcode, and an unknown one', async () => {
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url)
+      return answer({ status: 0 }, 404)
+    }))
+    expect(await new OtherSources(() => '').search('food', '3017620422003', 'fr')).toEqual([])
+    expect(urls[0]).toContain('/api/v2/product/3017620422003?')
     vi.unstubAllGlobals()
   })
 })

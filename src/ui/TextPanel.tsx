@@ -7,7 +7,7 @@ import { VOCABULARY } from '../core/templates'
 import { draftOf, notify, pushAll, pushLink, rememberDrafts, repository, saveNotes, settledNode, useStore, type Picked, type Role } from '../state/store'
 import { Label, Mark } from './Entity'
 import { usePersonal, useLang, useT, useTexts } from './hooks'
-import { PlaceChoices } from './Places'
+import { SourceChoices } from './Sources'
 import { Segments } from './SearchPanel'
 import { useSearch, type Kind } from './useSearch'
 
@@ -193,7 +193,7 @@ function Finder({ phrase, role, forced, first, known, onPick, onClose }: { phras
         {sorted.slice(0, 12).map((id) => <Choice key={id} id={id} onPick={() => onPick({ entity: id, draft: draftOf(id) ?? (known.has(id) ? undefined : VOCABULARY[id]) })} />)}
         {loading && <li className="muted hint" role="status">{t('search.loading')}</li>}
         {!loading && error && <li className="muted hint">{t('search.failed', error)}</li>}
-        {kind !== 'properties' && <PlaceChoices text={text} onPick={(entity, draft) => onPick({ entity, draft })} />}
+        {kind !== 'properties' && <SourceChoices text={text} onPick={(entity, draft) => onPick({ entity, draft })} />}
         {name && kind !== 'properties' && <li><button className="row-main create" onClick={() => create('node')}><Plus /><span className="row-label">{t('text.createNode', name)}</span></button></li>}
         {name && kind !== 'nodes' && <li><button className="row-main create" onClick={() => create('property')}><Plus /><span className="row-label">{t('text.createProperty', name)}</span></button></li>}
       </ul>
