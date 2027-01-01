@@ -1,3 +1,4 @@
+import { OpenStreetMap, placePage } from '../core/places'
 import type { Mark } from '../core/text'
 import { create } from 'zustand'
 import { WikidataCache } from '../core/cache'
@@ -94,6 +95,8 @@ interface State {
   alerts: Alert[]
   searchText: string
   searchMode: 'text' | 'near'
+  /** The graph and Wikidata, or another source asked on request. */
+  searchSource: 'main' | 'osm'
   /** Entities to search around. */
   anchors: EntityId[]
   notes: Notes
@@ -134,6 +137,7 @@ export const useStore = create<State>()(() => ({
   alerts: [],
   searchText: '',
   searchMode: 'text',
+  searchSource: 'main',
   anchors: [],
   notes: loadNotes(),
   searchFocus: 0,
@@ -202,8 +206,8 @@ async function flushSummaries() {
 export function rememberDrafts(items: StackItem[]) {
   const drafts = items.flatMap((i) => {
     if (i.kind !== 'entity' || !i.draft) return []
-    const { label, description, lang, labels, descriptions, auto, file } = i.draft
-    return [{ id: i.entity, auto, file, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
+    const { label, description, lang, labels, descriptions, auto, file, place } = i.draft
+    return [{ id: i.entity, auto, file, place, labels: labels ?? { [lang]: label }, descriptions: descriptions ?? (description ? { [lang]: description } : {}) }]
   })
   if (drafts.length) {
     drafts.forEach((d) => requested.add(d.id))
@@ -336,6 +340,8 @@ export function updateSettings(patch: Partial<Settings>) {
     loaded = false
     savedStack = '[]'
     requested.clear()
+    offered.clear()
+    written.clear()
     set({
       status: 'connecting', items: [], past: [], future: [], removed: [], check: null, summaries: {},
       favorites: new Map(), visited: new Map(), stacked: new Map(), templates: [], trail: [], position: -1, person: ME, alerts: [], revision: get().revision + 1,
@@ -397,7 +403,8 @@ function recordVisit(id: EntityId) {
   const at = new Date().toISOString()
   set((s) => ({ visited: new Map(s.visited).set(id, at) }))
   // Drafts are not in the graph yet; their history starts once they are created.
-  if (!isDraft(id)) repo.touch(id, 'lastVisited', at).catch(offline)
+  // A place seen in a search of another day may have no node at all.
+  if (!isDraft(id) && !(placePage(id) && !get().summaries[id])) repo.touch(id, 'lastVisited', at).catch(offline)
 }
 export function select(id: EntityId) {
   set((s) => {
@@ -436,10 +443,25 @@ export function followHash() {
 }
 
 /* ---------- Stack ---------- */
+/** Places found elsewhere: not in the graph, and maybe never, but ready to be used. */
+const offered = new Map<EntityId, NodeText>()
+const written = new Set<EntityId>()
+const offeredItems = (): StackItem[] => [...offered].filter(([id]) => !written.has(id)).map(([entity, draft]) => ({ id: entity, kind: 'entity', entity, draft }))
+const places = new OpenStreetMap()
+export async function searchPlaces(text: string): Promise<EntityId[]> {
+  const found = await places.search(text, lang())
+  // A place used before keeps the name it has in the graph.
+  const drafts = found.flatMap((f) => (f.draft ? [f.entity] : []))
+  for (const s of await repo.summaries(drafts).catch(() => [] as Summary[])) written.add(s.id)
+  for (const f of found) if (f.draft) offered.set(f.entity, f.draft)
+  rememberDrafts(offeredItems())
+  return found.map((f) => f.entity)
+}
+
 export const isDraft = (id: EntityId) => draftOf(id) !== undefined
 export function draftOf(id: EntityId): NodeText | undefined {
   for (const i of get().items) if (i.kind === 'entity' && i.entity === id && i.draft) return i.draft
-  return undefined
+  return written.has(id) ? undefined : offered.get(id)
 }
 
 let checkRun = 0
@@ -741,6 +763,8 @@ const personalNodes = (quads: Quad[]) =>
 
 /** The graph was written: labels, links and favorites may all have changed. */
 async function afterWrite(changes: ChangeSet) {
+  for (const id of personalNodes(changes.remove)) written.delete(id)
+  for (const id of personalNodes(changes.insert)) written.add(id)
   const ids = [...changes.insert, ...changes.remove].flatMap((q) => q.s.match(/^<urn:knl:entity:(\w+)>$/)?.[1] ?? [])
   for (const id of new Set(ids)) requested.delete(id)
   set((s) => {
@@ -748,7 +772,7 @@ async function afterWrite(changes: ChangeSet) {
     for (const id of ids) delete summaries[id]
     return { summaries, revision: s.revision + 1 }
   })
-  rememberDrafts(get().items)
+  rememberDrafts([...offeredItems(), ...get().items])
   for (const id of new Set(ids)) needSummary(id)
   // Histories must not keep nodes that no longer exist, for instance after undoing a creation.
   await Promise.all(personalNodes(changes.remove).map((id) => repo.forgetHistory(id))).catch(offline)

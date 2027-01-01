@@ -17,6 +17,8 @@ export interface Summary {
   auto?: false
   /** Document kept outside the graph. */
   file?: { path: string; type: string }
+  /** Position of a place, in degrees. */
+  place?: { lat: number; lon: number }
 }
 export interface Link {
   p: EntityId

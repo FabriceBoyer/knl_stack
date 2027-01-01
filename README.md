@@ -154,6 +154,15 @@ Depuis GitHub Pages, indique l'adresse HTTPS du conteneur dans **Réglages → R
 
 « Moi », la date du jour, la date et l'heure, un montant et ta position s'empilent depuis les actions. Leur identifiant dépend de leur valeur : le même jour donne toujours le même nœud, créé la première fois puis réutilisé. Sélectionne un jour pour voir ce qui s'y rattache . « Moi » peut être renommé comme tout nœud personnel. La position exige HTTPS (ou localhost) et ton accord dans le navigateur ; elle n'est envoyée qu'à ton serveur.
 
+### Chercher une adresse ou un lieu
+
+Par défaut, la recherche interroge ton graphe et Wikidata. Le menu **Source** propose aussi **Adresses et lieux (OpenStreetMap)** : écris une adresse, un commerce ou un lieu, puis « Chercher sur OpenStreetMap ». La même entrée est à la fin des choix dans les formulaires des modèles et dans la vue Texte, par exemple pour le lieu d'un rendez-vous.
+
+- Rien n'est envoyé à OpenStreetMap avant ton appui : ses règles d'usage interdisent de chercher pendant la frappe et limitent à une recherche par seconde.
+- Un lieu connu de Wikidata donne l'entité Wikidata. Les autres donnent un nœud à créer, avec son adresse et sa position ; il n'entre dans ton graphe que si tu l'empiles et appliques.
+- Le même lieu redonne toujours le même nœud. Sa sélection propose « Y aller », qui ouvre l'application de navigation, et sa page OpenStreetMap.
+- Données © les contributeurs d'OpenStreetMap, sous licence ODbL.
+
 ### Chercher par proximité
 
 Dans la recherche, **Par proximité** trouve des entités par leurs liens plutôt que par leur nom. Donne une ou plusieurs entités de départ : par leur nom, depuis la sélection, depuis la pile, ou avec « Chercher autour » sur une ligne dépliée.
@@ -273,6 +282,8 @@ Les liens suivent la forme de Wikidata : un triplet direct, facile à interroger
 ```
 
 Un document importé porte `knl:file` (chemin dans le dossier ownCloud) et `schema:encodingFormat` ; son identifiant `Nf…` vient de l'empreinte SHA-256 du fichier.
+
+Un lieu d'OpenStreetMap porte sa position (`geo:asWKT`) et un lien `skos:exactMatch` vers sa page ; son identifiant `No…` vient de celui d'OpenStreetMap. Dans le graphe de QLever pour OpenStreetMap, ces mêmes adresses servent d'identifiants.
 
 Les nœuds spéciaux portent en plus une valeur typée (`rdf:value` : `xsd:date`, `xsd:dateTime`, `xsd:decimal` avec `knl:unit`, ou `geo:wktLiteral`), utilisable dans des filtres SPARQL. Quand Wikidata n'a pas la propriété voulue (créancier, débiteur, montant, échéance…), les modèles créent une propriété personnelle.
 

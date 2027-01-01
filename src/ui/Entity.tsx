@@ -20,7 +20,7 @@ export function FavoriteButton({ id }: { id: EntityId }) {
   const t = useT()
   const active = useStore((s) => s.favorites.has(id))
   // A node that is not created yet cannot be a favorite.
-  const draft = useStore((s) => s.items.some((i) => i.kind === 'entity' && i.entity === id && i.draft))
+  const draft = useStore(() => isDraft(id))
   const label = t(active ? 'entity.unfavorite' : 'entity.favorite')
   return (
     <button className="icon-button" disabled={draft} aria-pressed={active} aria-label={label} title={label} onClick={() => void toggleFavorite(id)}>

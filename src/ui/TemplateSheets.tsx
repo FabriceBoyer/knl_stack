@@ -6,10 +6,11 @@ import type { NodeText, Slot, StackItem } from '../core/stack'
 import { BUILT_IN, repeatSlot, slotFor, slotOf, toTemplateItems, VOCABULARY, type Template } from '../core/templates'
 import { runAction, templateActions } from '../state/actions'
 import {
-  addValue, closeSheet, currentLabel, deleteTemplate, fill, herePlace, pushSpecial, saveTemplate, settledNode, show, useStore,
+  addValue, closeSheet, currentLabel, draftOf, deleteTemplate, fill, herePlace, pushSpecial, saveTemplate, settledNode, show, useStore,
 } from '../state/store'
 import { Label, Mark } from './Entity'
 import { useLang, useT, useTexts } from './hooks'
+import { PlaceChoices } from './Places'
 import { Segments } from './SearchPanel'
 import { Sheet } from './Sheet'
 import { useSearch } from './useSearch'
@@ -245,15 +246,13 @@ function Results({ text, property, onPick, onCreate }: {
 }) {
   const t = useT()
   const { groups, loading, error } = useSearch(text, property ? 'properties' : 'nodes')
-  const items = useStore((s) => s.items)
-  // A node prepared elsewhere in the stack must stay the same new node.
-  const draftOf = (id: EntityId) => items.flatMap((i) => (i.kind === 'entity' && i.entity === id && i.draft ? [i.draft] : []))[0]
   return (
     <ul className="results">
       <li><button className="row-main create" onClick={onCreate}><Plus /><span className="row-label">{t('slots.create', text.trim())}</span></button></li>
       {groups.flatMap((g) => g.ids).slice(0, 8).map((id) => <Result key={id} id={id} onPick={() => onPick(id, draftOf(id))} />)}
       {loading && <li className="muted hint" role="status">{t('search.loading')}</li>}
       {!loading && error && <li className="muted hint">{t('search.failed', error)}</li>}
+      {!property && <PlaceChoices text={text} onPick={onPick} />}
     </ul>
   )
 }

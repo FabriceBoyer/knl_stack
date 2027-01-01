@@ -9,6 +9,7 @@ import { action, isEnabled } from '../state/actions'
 import { applyTemplate, currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
 import { ClaimValue, EntityList, FavoriteButton, Mark } from './Entity'
 import { imageUrl, readableFacts } from './facts'
+import { PlaceLinks } from './Places'
 import { arrowNavigation, useLang, useLoad, useT, useTexts } from './hooks'
 
 const reminder = BUILT_IN.find((x) => x.id === 'reminder')!
@@ -82,6 +83,7 @@ function Selection({ id }: { id: EntityId }) {
             {aliases.length > 0 && <p className="muted">{t('entity.aliases', aliases.slice(0, 6).join(', '))}</p>}
           </div>
         </header>
+        <PlaceLinks id={id} />
         {file && (
           <div className="event-tools">
             {direct ? <button className="button" data-tone="tool" onClick={() => void openFile(file)}><FileText />{t('import.open')}</button>

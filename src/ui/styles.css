@@ -519,3 +519,10 @@ label.check span { display: grid; }
 /* ---------- Search by proximity ---------- */
 .search-mode { padding: 0 16px 10px; }
 .chip[data-anchor] { max-width: 100%; background: color-mix(in srgb, var(--view) 16%, var(--surface)); font-weight: 600; }
+
+/* ---------- Other sources ---------- */
+.source { display: flex; align-items: center; gap: 10px; font-size: 0.875rem; color: var(--muted); }
+.source select { flex: 1; min-width: 0; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; }
+.credit { padding: 6px 4px; }
+.hint > .credit { padding: 0; }
+.more-source svg { color: var(--tool); }

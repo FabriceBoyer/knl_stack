@@ -234,7 +234,7 @@ export class Repository {
     const [rows, links] = await Promise.all([
       this.select(`SELECT ?e ?p ?text WHERE {
         VALUES ?e { ${values} }
-        VALUES ?p { rdf:type rdfs:label schema:description knl:autoDescription knl:file schema:encodingFormat }
+        VALUES ?p { rdf:type rdfs:label schema:description knl:autoDescription knl:file schema:encodingFormat geo:asWKT }
         ?e ?p ?text
       }`),
       withLinks ? this.select(`SELECT ?e ?p ?o WHERE { VALUES ?e { ${values} } ?st knl:subject ?e ; knl:property ?p ; knl:object ?o } ORDER BY ?e ?p ?o`) : [],
@@ -247,6 +247,10 @@ export class Repository {
       const kind = r.p!.value
       if (kind.endsWith('label')) s.labels[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
       else if (kind.endsWith('description')) s.descriptions[r.text!['xml:lang'] ?? 'mul'] = r.text!.value
+      else if (kind.endsWith('asWKT')) {
+        const at = r.text!.value.match(/^POINT\((-?[\d.]+) (-?[\d.]+)\)$/)
+        if (at) s.place = { lon: Number(at[1]), lat: Number(at[2]) }
+      }
       else if (kind.endsWith(':file')) s.file = { type: '', ...s.file, path: r.text!.value }
       else if (kind.endsWith('encodingFormat')) s.file = { path: '', ...s.file, type: r.text!.value }
       else if (kind.endsWith('autoDescription') && r.text!.value === 'false') s.auto = false
@@ -314,7 +318,7 @@ export class Repository {
     const x = iri(id)
     const [links, own, cited, app] = await Promise.all([
       this.statementsAbout(id).then((l) => this.statementQuads(l)),
-      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated rdf:value knl:unit knl:autoDescription knl:file schema:encodingFormat } ?s ?p ?o }`),
+      this.select(`SELECT ?s ?p ?o WHERE { VALUES ?s { ${x} } VALUES ?p { rdf:type rdfs:label schema:description schema:dateCreated rdf:value knl:unit knl:autoDescription knl:file schema:encodingFormat geo:asWKT skos:exactMatch } ?s ?p ?o }`),
       this.select(`SELECT DISTINCT ?s ?p ?o WHERE {
         ?ref a wikibase:Reference ; pr:P248 ${x} .
         { ?ref ?p ?o BIND(?ref AS ?s) } UNION { ?s ?p ?ref BIND(?ref AS ?o) }

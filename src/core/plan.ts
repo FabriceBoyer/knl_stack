@@ -1,6 +1,7 @@
 import { isPersonal, isProperty, isWikidata, newStatementId, tripleKey, type EntityId, type Statement, type Summary, type Texts, type Triple } from './model'
 import { APP_GRAPH, dateTime, iri, literal, propIris, referenceIri, statementIri, type ChangeSet, type Quad } from './rdf'
 import type { Repository } from './repository'
+import { placePage } from './places'
 import { ME, specialNode } from './special'
 import { checkSteps, entitiesOf, parseStack, type Facts, type NodeText, type StackError, type StackItem, type Step, type ValueType } from './stack'
 import { VOCABULARY } from './templates'
@@ -94,6 +95,14 @@ const fileQuads = (s: string, file: NodeText['file']): Quad[] => (file ? [
   { s, p: 'knl:file', o: literal(file.path) }, { s, p: 'schema:encodingFormat', o: literal(file.type) },
 ] : [])
 
+const placeQuads = (s: string, node: EntityId, place: NodeText['place']): Quad[] => {
+  const page = placePage(node)
+  return [
+    ...(place ? [{ s, p: 'geo:asWKT', o: literal(`POINT(${place.lon} ${place.lat})`, 'geo:wktLiteral') }] : []),
+    ...(place && page ? [{ s, p: 'skos:exactMatch', o: `<${page}>` }] : []),
+  ]
+}
+
 const DATATYPES: Record<ValueType, string> = {
   date: 'xsd:date', time: 'xsd:time', dateTime: 'xsd:dateTime', decimal: 'xsd:decimal', point: 'geo:wktLiteral', duration: 'xsd:dayTimeDuration',
 }
@@ -140,6 +149,7 @@ export async function buildChanges(
           ...textQuads(s, step.text),
           ...valueQuads(s, step.text.value),
           ...fileQuads(s, step.text.file),
+          ...placeQuads(s, step.node, step.text.place),
           { s, p: 'schema:dateCreated', o: at },
         )
         break

@@ -12,6 +12,7 @@ import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, o
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
+import { OpenStreetMap, placePage, readPlace, type RawPlace } from '../src/core/places'
 import { nearby } from '../src/core/near'
 import { hintsIn, moveMarks, nameForm, touchWord, valueIn, wordsOf } from '../src/core/text'
 import { queryTable, runs, toCsv, type TableQuery } from '../src/core/table'
@@ -627,6 +628,41 @@ describe('from a text', () => {
     const marks = [{ start: 0, end: 3 }, { start: 8, end: 12 }]
     expect(moveMarks('Bob voit ACME', 'Bob revoit ACME', [marks[0], { start: 9, end: 13 }])).toEqual([marks[0], { start: 11, end: 15 }])
     expect(moveMarks('Bob voit', 'Rob voit', [marks[0]])).toEqual([])
+  })
+})
+
+describe('places', () => {
+  const raw: RawPlace = { osm_type: 'node', osm_id: 703432291, lat: '48.8554814', lon: '2.3604077', name: '', display_name: '10, Rue de Rivoli, Paris', address: { house_number: '10', road: 'Rue de Rivoli', city: 'Paris', postcode: '75004', country: 'France' } }
+  it('reads an address, a shop, and prefers Wikidata', () => {
+    expect(readPlace(raw, 'fr')).toEqual({ entity: 'Non703432291', draft: { label: '10 Rue de Rivoli, Paris', description: '10 Rue de Rivoli, 75004 Paris, France', lang: 'fr', place: { lat: 48.8554814, lon: 2.3604077 } } })
+    expect(readPlace({ ...raw, name: 'Chez Léon' }, 'fr')?.draft?.label).toBe('Chez Léon')
+    expect(readPlace({ ...raw, extratags: { wikidata: 'Q243' } }, 'fr')).toEqual({ entity: 'Q243' })
+    expect(readPlace({ ...raw, extratags: { wikidata: 'Q1;Q2' } }, 'fr')?.entity).toBe('Non703432291')
+    expect(readPlace({ ...raw, osm_type: 'other' }, 'fr')).toBeUndefined()
+    expect([placePage('Now5013364'), placePage('Nabc')]).toEqual(['https://www.openstreetmap.org/way/5013364', undefined])
+  })
+  it('is written once, read back and deleted whole', async () => {
+    const { entity, draft: text } = readPlace(raw, 'fr')!
+    const place = (): StackItem => ({ id: `i${n++}`, kind: 'entity', entity, draft: text })
+    await apply(draft('Nrdv', 'RDV'), e('P276'), place(), op('addLink'))
+    const before = client.dump().length
+    await apply(place(), e('P17'), e('Q142'), op('addLink'))
+    expect(client.dump().filter((q) => q.includes('asWKT'))).toHaveLength(1)
+    expect(client.dump().length).toBeGreaterThan(before)
+    expect((await repo.summaries([entity]))[0].place).toEqual({ lat: 48.8554814, lon: 2.3604077 })
+    expect(client.dump().some((q) => q.includes('exactMatch') && q.includes('openstreetmap.org/node/703432291'))).toBe(true)
+    await apply(e(entity), op('deleteNode'))
+    expect(client.dump().filter((q) => q.includes(entity) || q.includes('703432291'))).toEqual([])
+  })
+  it('asks once for the same text', async () => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify([raw, raw])))
+    vi.stubGlobal('fetch', fetch)
+    const osm = new OpenStreetMap()
+    expect(await osm.search(' Rivoli ', 'fr')).toHaveLength(1)
+    await osm.search('rivoli', 'fr')
+    await osm.search('  ', 'fr')
+    expect(fetch).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 })
 

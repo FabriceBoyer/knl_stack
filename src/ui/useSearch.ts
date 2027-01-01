@@ -18,7 +18,7 @@ export function useLocalMatches(ids: EntityId[], text: string) {
 }
 
 /** Favorites, stack, navigation, personal graph, then Wikidata; most recent first. */
-export function useSearch(text: string, kind: Kind) {
+export function useSearch(text: string, kind: Kind, withWikidata = true) {
   const lang = useLang()
   const { favorites, stacked, visited, items, revision, settings } = useStore()
   const query = useDebounced(text.trim(), 350)
@@ -33,8 +33,8 @@ export function useSearch(text: string, kind: Kind) {
 
   const enough = query.length >= 2
   const personal = useLoad(`${query}/${revision}`, async () => (enough ? repository().search(query) : []))
-  const remote = useLoad(`${query}/${lang}/${settings.api}`, async () =>
-    enough ? (await wikidata.search(query, lang)).map((s) => s.id) : [],
+  const remote = useLoad(`${query}/${lang}/${settings.api}/${withWikidata}`, async () =>
+    enough && withWikidata ? (await wikidata.search(query, lang)).map((s) => s.id) : [],
   )
 
   const propertiesFirst = expectsProperty(items)

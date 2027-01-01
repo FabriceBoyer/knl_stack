@@ -13,6 +13,12 @@ export interface NodeText {
   value?: { type: ValueType; text: string; unit?: EntityId }
   /** The document that the node stands for. */
   file?: StoredFile
+  /** Position of a place, in degrees. */
+  place?: Position
+}
+export interface Position {
+  lat: number
+  lon: number
 }
 /** A file kept outside the graph, by its path in the documents folder. */
 export interface StoredFile {
