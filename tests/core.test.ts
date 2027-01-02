@@ -12,6 +12,7 @@ import { APPOINTMENT, APPOINTMENT_LINKS, isDefaultTitle, layoutDay, monthDays, o
 import { describedBy, describeLinks, joinDescription } from '../src/core/describe'
 import { isUpcoming, toCalendarFile } from '../src/core/ics'
 import { checkReading, documentItems, filePath, nameKey, namesIn, parseAnswer, READING_SCHEMA, readingRequest, type Reading } from '../src/core/document'
+import { detailsQuery, placeDetails, readDetails, readableHours } from '../src/core/placeDetails'
 import { placePage, readPlace, type RawPlace } from '../src/core/places'
 import { origin, OtherSources, readBook, readCompany, readFood, scanned } from '../src/core/sources'
 import { nearby } from '../src/core/near'
@@ -663,6 +664,45 @@ describe('places', () => {
     await osm.search('osm', 'Rivoli', 'fr')
     await osm.search('osm', '  ', 'fr')
     expect(fetch).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+})
+
+describe('practical information of a place', () => {
+  const rows = (s: string, tags: Record<string, string>, base = 'https://www.openstreetmap.org/wiki/Key:') => Object.entries(tags).map(([k, v]) => ({
+    s: { type: 'uri' as const, value: `https://www.openstreetmap.org/${s}` }, p: { type: 'uri' as const, value: k === 'timestamp' ? 'https://www.openstreetmap.org/meta/timestamp' : base + k }, o: { type: 'literal' as const, value: v },
+  }))
+  it('reads both services, and keeps the best described element', () => {
+    const tags = { opening_hours: 'Tu-Su 07:15-18:00; PH off', 'contact:phone': '+33 1 45 79 11 49', website: 'www.poilane.com', wheelchair: 'yes', timestamp: '2026-08-22T14:06:11Z' }
+    for (const base of ['https://www.openstreetmap.org/wiki/Key:', 'https://wiki.openstreetmap.org/wiki/Key:']) {
+      expect(readDetails([...rows('way/2', { phone: '1' }, base), ...rows('node/1', tags, base)], 'X', 'fr')).toEqual({
+        page: 'https://www.openstreetmap.org/node/1', site: 'X', changed: '2026-08-22', rows: [
+          { detail: 'hours', value: 'mar-dim 07:15-18:00\nfériés fermé' }, { detail: 'phone', value: '+33 1 45 79 11 49', url: 'tel:+33145791149' },
+          { detail: 'website', value: 'www.poilane.com', url: 'https://www.poilane.com/' }, { detail: 'wheelchair', value: 'oui' },
+        ],
+      })
+    }
+    expect(readDetails([], 'X', 'fr')).toBeUndefined()
+    expect(readableHours('Jun 21-Sep 02: 09:00-00:45; Dec 09:00-12:00', 'fr')).toBe('21 juin-2 sept.: 09:00-00:45\ndéc. 09:00-12:00')
+    expect(readableHours('Mar-Oct: Tu,Th 10:00-12:00; Jul 14,May 01 off', 'fr')).toBe('mars-oct.: mar, jeu 10:00-12:00\n14 juil., 1 mai fermé')
+    expect(readableHours('Mar-Oct: Mo-Fr 09:00-12:00', 'en')).toBe('Mar-Oct: Mon-Fri 09:00-12:00')
+  })
+  it('never makes a link of anything but the web', () => {
+    const website = (v: string) => readDetails(rows('node/1', { website: v }), 'X', 'fr')!.rows[0].url
+    expect([website('javascript:alert(1)'), website('data:text/html,x')]).toEqual([undefined, undefined])
+  })
+  it('asks by page or by Wikidata id, and falls back on the other service', async () => {
+    expect(detailsQuery('Non1')).toContain('<https://www.openstreetmap.org/node/1>')
+    expect(detailsQuery('Q243')).toContain('"Q243"')
+    expect(detailsQuery('Nalice')).toBeUndefined()
+    const urls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(url)
+      return url.includes('qlever') ? new Response('{}', { status: 429 }) : new Response(JSON.stringify({ results: { bindings: rows('node/1', { phone: '12' }) } }))
+    }))
+    expect((await placeDetails('Non1', 'fr'))?.site).toBe('Sophox')
+    await placeDetails('Non1', 'fr')
+    expect(urls).toHaveLength(2)
     vi.unstubAllGlobals()
   })
 })

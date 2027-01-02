@@ -172,6 +172,7 @@ Les mêmes sources sont à la fin des choix, sous « Chercher ailleurs », dans 
 - Rien n'est envoyé à ces services avant ton appui : leurs règles limitent le nombre de recherches et interdisent parfois d'en faire pendant la frappe.
 - Ce que Wikidata connaît sous le même identifiant (SIREN, Open Library) ou par le lien d'OpenStreetMap donne l'entité Wikidata. Le reste donne un nœud à créer ; il n'entre dans ton graphe que si tu l'empiles et appliques. Les produits alimentaires donnent toujours un nœud à créer.
 - Le même résultat redonne toujours le même nœud. Sa sélection propose sa page d'origine et, si sa position est connue, « Y aller », qui ouvre l'application de navigation.
+- La sélection d'un lieu venu d'OpenStreetMap affiche ses **infos pratiques** : horaires, téléphone, site web, accès en fauteuil roulant… Elles sont lues en SPARQL sur QLever (`osm-planet`), ou sur Sophox s'il ne répond pas, et ne sont pas copiées dans ton graphe. Pour un lieu de Wikidata, le bouton « Horaires et contact » les demande.
 - OpenStreetMap et Open Food Facts sont sous licence ODbL : cite-les si tu publies ces données.
 
 ### Chercher par proximité

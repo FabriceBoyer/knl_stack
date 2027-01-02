@@ -9,6 +9,7 @@ import { action, isEnabled } from '../state/actions'
 import { applyTemplate, currentSelection, focusSearch, isDraft, loadEntity, pushEntity, repository, show, stepSelection, useStore, wikidata } from '../state/store'
 import { ClaimValue, EntityList, FavoriteButton, Mark } from './Entity'
 import { imageUrl, readableFacts } from './facts'
+import { PlaceCard } from './PlaceCard'
 import { SourceLinks } from './Sources'
 import { arrowNavigation, useLang, useLoad, useT, useTexts } from './hooks'
 
@@ -84,6 +85,7 @@ function Selection({ id }: { id: EntityId }) {
           </div>
         </header>
         <SourceLinks id={id} />
+        <PlaceCard id={id} located={entity.data?.claims.some((c) => c.property === 'P625') ?? false} />
         {file && (
           <div className="event-tools">
             {direct ? <button className="button" data-tone="tool" onClick={() => void openFile(file)}><FileText />{t('import.open')}</button>
